@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Neon Arcade Blaster"
+version = "1.0.0"
+id = "artifacts/neon-arcade"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24451
+
+[services.development]
+run = "pnpm --filter @workspace/neon-arcade run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/neon-arcade", "run", "build" ]
+publicDir = "artifacts/neon-arcade/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24451"
+BASE_PATH = "/"
