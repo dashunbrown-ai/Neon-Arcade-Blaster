@@ -50,7 +50,8 @@ function App() {
           BLASTER
         </h1>
         <div className="high">
-          HIGH SCORE <span id="highScoreStart">0</span>
+          HIGH <span id="highScoreStart">0</span> &nbsp;|&nbsp; CREDITS{" "}
+          <span id="creditsStart" style={{ color: "#ffdd33" }}>0</span>
         </div>
         <div className="mode-select">
           <button id="soloStartBtn" className="neon-btn">
@@ -59,15 +60,31 @@ function App() {
           <button id="battleStartBtn" className="neon-btn neon-btn-battle">
             ⚔ 2P BATTLE ARENA
           </button>
+          <button id="hangarBtn" className="neon-btn" style={{ borderColor: "#ffdd33", boxShadow: "0 0 18px #ffdd33, inset 0 0 18px rgba(255,221,51,0.12)", textShadow: "0 0 8px #ffdd33" }}>
+            🛸 SHIP HANGAR
+          </button>
         </div>
         <div className="battle-hint">
           <p>SOLO: ARROWS/WASD + SPACE • DRAG TO MOVE</p>
           <p>BATTLE — P1: WASD+SPACE &nbsp;|&nbsp; P2: ARROWS+ENTER</p>
-          <p>SHOOT ENEMIES AND EACH OTHER TO WIN!</p>
+          <p>EARN 1 CREDIT PER 10 POINTS — UNLOCK SHIPS!</p>
         </div>
         <label className="auto-label">
           <input type="checkbox" id="autoStart" /> Auto-Fire (Solo)
         </label>
+      </div>
+
+      <div id="shipSelect" className="overlay hidden">
+        <h1 className="neon-title" style={{ fontSize: "clamp(20px,6vw,46px)" }}>
+          SHIP HANGAR
+        </h1>
+        <div className="high">
+          CREDITS: <span id="creditsHangar" style={{ color: "#ffdd33" }}>0</span>
+        </div>
+        <div id="shipsGrid" className="ships-grid"></div>
+        <button id="hangarBackBtn" className="neon-btn" style={{ marginTop: 16 }}>
+          ◀ BACK
+        </button>
       </div>
 
       <div id="paused" className="overlay hidden">
@@ -81,16 +98,19 @@ function App() {
         <p>
           SCORE <span id="finalScore">0</span>
         </p>
+        <p style={{ color: "#ffdd33", fontSize: 11 }}>
+          + <span id="creditsEarned">0</span> CREDITS EARNED
+        </p>
         <div className="high">
           BEST <span id="finalHigh">0</span>
         </div>
-        <button id="restartBtn" className="neon-btn" style={{ marginTop: 16 }}>
+        <button id="restartBtn" className="neon-btn" style={{ marginTop: 14 }}>
           PLAY AGAIN
         </button>
         <button
           id="menuBtn"
           className="neon-btn neon-btn-battle"
-          style={{ marginTop: 10 }}
+          style={{ marginTop: 8 }}
         >
           MAIN MENU
         </button>

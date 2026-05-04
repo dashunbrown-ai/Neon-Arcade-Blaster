@@ -6,7 +6,7 @@ export const GAME_HTML = `<!DOCTYPE html>
 <title>Neon Arcade Blaster</title>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
-:root{--cyan:#00ffff;--magenta:#ff00ff;--bg:#020208;}
+:root{--cyan:#00ffff;--magenta:#ff00ff;--gold:#ffdd33;--bg:#020208;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg);touch-action:none;user-select:none;}
 canvas{display:block;width:100vw;height:100vh;}
@@ -35,6 +35,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 .mode-sel{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:16px;}
 .nbtn{background:transparent;border:3px solid var(--cyan);color:#fff;padding:12px 22px;font-family:'Press Start 2P',monospace;font-size:11px;cursor:pointer;box-shadow:0 0 16px var(--cyan),inset 0 0 16px rgba(0,255,255,.12);text-shadow:0 0 8px var(--cyan);pointer-events:auto;touch-action:manipulation;}
 .nbtn-m{border-color:var(--magenta);box-shadow:0 0 16px var(--magenta),inset 0 0 16px rgba(255,0,255,.12);text-shadow:0 0 8px var(--magenta);}
+.nbtn-g{border-color:var(--gold);box-shadow:0 0 16px var(--gold),inset 0 0 16px rgba(255,221,51,.12);text-shadow:0 0 8px var(--gold);}
 .bhint{margin-top:10px;font-size:7px;color:rgba(170,238,238,.7);line-height:2;}
 .bhint p{margin:2px 0;}
 .winner-text{font-size:clamp(16px,5vw,26px);margin:8px 0;text-shadow:0 0 20px currentColor;animation:pulse .8s ease-in-out infinite alternate;}
@@ -42,6 +43,17 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 #paused p{color:var(--cyan);font-size:9px;margin-top:10px;}
 #gameover h1{text-shadow:0 0 12px #f00,0 0 28px var(--magenta);font-size:clamp(22px,7vw,52px);}
 .auto-lbl{margin-top:12px;font-size:9px;color:#8ff;display:flex;align-items:center;gap:6px;cursor:pointer;pointer-events:auto;}
+.cred{color:var(--gold);text-shadow:0 0 8px var(--gold);}
+.ships-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0;width:min(640px,92vw);}
+.ship-card{background:rgba(0,0,0,.55);border:2px solid rgba(0,255,255,.3);border-radius:10px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:9px;}
+.ship-card.selected{border-color:#00ff88;background:rgba(0,255,136,.08);box-shadow:0 0 16px rgba(0,255,136,.4);}
+.ship-card .sn{color:var(--cyan);text-shadow:0 0 6px var(--cyan);font-size:9px;text-align:center;}
+.ship-card .ss{font-size:7px;color:#aef;opacity:.85;text-align:center;line-height:1.6;}
+.ship-card .sc{font-size:9px;}
+.ship-card .sb{background:transparent;border:2px solid var(--cyan);color:#fff;padding:6px 10px;font-family:'Press Start 2P',monospace;font-size:8px;cursor:pointer;border-radius:6px;pointer-events:auto;}
+.ship-card .sb:disabled{opacity:.45;cursor:not-allowed;}
+.ship-card .sb.eq{border-color:#00ff88;color:#00ff88;text-shadow:0 0 4px #00ff88;}
+.ship-card .sb.no{border-color:#ff5555;color:#ff5555;}
 </style>
 </head>
 <body>
@@ -65,58 +77,123 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 <div id="pauseBtn">&#9208;</div>
 <div id="start" class="overlay">
   <h1 class="neon-title">NEON<br>ARCADE<br>BLASTER</h1>
-  <div class="high">HIGH <span id="hiStart">0</span></div>
+  <div class="high">HIGH <span id="hiStart">0</span> &nbsp;|&nbsp; <span class="cred">CREDITS <span id="crStart">0</span></span></div>
   <div class="mode-sel">
     <button id="soloBtn" class="nbtn">&#9654; SOLO MISSION</button>
     <button id="battleBtn" class="nbtn nbtn-m">&#9876; 2P BATTLE ARENA</button>
+    <button id="hangarBtn" class="nbtn nbtn-g">&#128760; SHIP HANGAR</button>
   </div>
   <div class="bhint">
     <p>BATTLE: P1=WASD+SPACE &nbsp; P2=ARROWS+ENTER</p>
     <p>DRAG TOP/BOTTOM HALF TO MOVE ON MOBILE</p>
-    <p>HIT ENEMIES &amp; EACH OTHER FOR POINTS!</p>
+    <p>EARN 1 CREDIT PER 10 PTS - UNLOCK SHIPS!</p>
   </div>
   <label class="auto-lbl"><input type="checkbox" id="autoStart"> Auto-Fire (Solo)</label>
+</div>
+<div id="shipSelect" class="overlay hidden">
+  <h1 class="neon-title" style="font-size:clamp(20px,7vw,46px)">SHIP HANGAR</h1>
+  <div class="high"><span class="cred">CREDITS: <span id="crHangar">0</span></span></div>
+  <div id="shipsGrid" class="ships-grid"></div>
+  <button id="hangarBackBtn" class="nbtn" style="margin-top:14px">&#9664; BACK</button>
 </div>
 <div id="paused" class="overlay hidden"><h1>PAUSED</h1><p>Tap to Resume</p></div>
 <div id="gameover" class="overlay hidden">
   <h1>GAME OVER</h1>
   <div id="winnerText" class="winner-text"></div>
   <p style="font-size:12px;margin:8px 0">SCORE <span id="finalScore">0</span></p>
+  <p style="color:#ffdd33;font-size:10px">+ <span id="crEarned">0</span> CREDITS EARNED</p>
   <div class="high">BEST <span id="finalHigh">0</span></div>
-  <button id="restartBtn" class="nbtn" style="margin-top:16px">PLAY AGAIN</button>
+  <button id="restartBtn" class="nbtn" style="margin-top:14px">PLAY AGAIN</button>
   <button id="menuBtn" class="nbtn nbtn-m" style="margin-top:8px">MAIN MENU</button>
 </div>
 <script>
 (function(){
-  var canvas = document.getElementById('game');
-  var ctx = canvas.getContext('2d');
-  var $ = function(id){ return document.getElementById(id); };
+  var SHIPS=[
+    {id:'viper',name:'VIPER X-1',cost:0,speed:480,cdMul:1.00,shape:'arrow',color:'#00ffff'},
+    {id:'falcon',name:'FALCON Z',cost:250,speed:540,cdMul:0.80,shape:'wing',color:'#ff66cc'},
+    {id:'phoenix',name:'PHOENIX',cost:700,speed:500,cdMul:0.90,shape:'phoenix',color:'#ff8800'},
+    {id:'nova',name:'NOVA STAR',cost:1500,speed:560,cdMul:0.65,shape:'diamond',color:'#ffdd33'}
+  ];
+  function getShip(id){ for(var i=0;i<SHIPS.length;i++) if(SHIPS[i].id===id) return SHIPS[i]; return SHIPS[0]; }
+  function drawShipShape(c,w,h,color,shape){
+    c.fillStyle=color;c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();
+    if(shape==='wing'){
+      c.moveTo(0,-h*.5);c.lineTo(-w*.55,h*.42);c.lineTo(-w*.3,h*.5);c.lineTo(-w*.1,h*.28);c.lineTo(w*.1,h*.28);c.lineTo(w*.3,h*.5);c.lineTo(w*.55,h*.42);
+    } else if(shape==='phoenix'){
+      c.moveTo(0,-h*.55);c.lineTo(-w*.3,-h*.05);c.lineTo(-w*.5,h*.5);c.lineTo(-w*.15,h*.32);c.lineTo(0,h*.5);c.lineTo(w*.15,h*.32);c.lineTo(w*.5,h*.5);c.lineTo(w*.3,-h*.05);
+    } else if(shape==='diamond'){
+      c.moveTo(0,-h*.55);c.lineTo(-w*.45,0);c.lineTo(-w*.18,h*.4);c.lineTo(0,h*.5);c.lineTo(w*.18,h*.4);c.lineTo(w*.45,0);
+    } else {
+      c.moveTo(0,-h*.52);c.lineTo(-w*.48,h*.48);c.lineTo(-w*.20,h*.28);c.lineTo(w*.20,h*.28);c.lineTo(w*.48,h*.48);
+    }
+    c.closePath();c.fill();c.stroke();
+  }
 
+  var canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+  var $=function(id){return document.getElementById(id);};
   var soloHUD=$('soloHUD'), battleHUD=$('battleHUD');
   var scoreEl=$('score'), livesEl=$('lives'), levelEl=$('level');
   var p1ScoreEl=$('p1Score'), p1LivesEl=$('p1Lives'), p2ScoreEl=$('p2Score'), p2LivesEl=$('p2Lives');
   var arenaLevelEl=$('arenaLevel'), powerBar=$('powerBar'), powerFill=$('powerFill'), powerText=$('powerText');
-  var startOv=$('start'), pausedOv=$('paused'), gameoverOv=$('gameover');
-  var hiStart=$('hiStart'), finalScoreEl=$('finalScore'), finalHighEl=$('finalHigh'), winnerEl=$('winnerText');
+  var startOv=$('start'), pausedOv=$('paused'), gameoverOv=$('gameover'), shipSelOv=$('shipSelect');
+  var hiStart=$('hiStart'), crStart=$('crStart'), crHangar=$('crHangar'), crEarned=$('crEarned');
+  var finalScoreEl=$('finalScore'), finalHighEl=$('finalHigh'), winnerEl=$('winnerText');
+  var shipsGridEl=$('shipsGrid');
 
-  var W=0, H=0, dpr=1, lastTime=0, afId=0;
+  var W=0,H=0,dpr=1,lastTime=0,afId=0;
   var state='start', gameMode='solo';
   var highScore=parseInt(localStorage.getItem('neonArcadeHigh')||'0');
+  var credits=parseInt(localStorage.getItem('neonCredits')||'0');
+  var ownedShips=JSON.parse(localStorage.getItem('neonOwnedShips')||'["viper"]');
+  var currentShipId=localStorage.getItem('neonCurrentShip')||'viper';
+  if(ownedShips.indexOf(currentShipId)<0) currentShipId='viper';
   var level=1, kills=0;
   var p1=null, p2=null, bullets=[], enemies=[], particles=[], powerups=[], stars=[];
   var keys={}, autoFire=false, shake=0, enemyTimer=0, gridOffset=0;
   var touchP1={active:false,x:0}, touchP2={active:false,x:0};
   var audioCtx=null;
 
+  function saveProgress(){
+    localStorage.setItem('neonCredits',String(credits));
+    localStorage.setItem('neonOwnedShips',JSON.stringify(ownedShips));
+    localStorage.setItem('neonCurrentShip',currentShipId);
+  }
+  function updateCreditsUI(){ crStart.textContent=String(credits); crHangar.textContent=String(credits); }
+
+  function renderShipsGrid(){
+    shipsGridEl.innerHTML='';
+    for(var i=0;i<SHIPS.length;i++){
+      (function(ship){
+        var owned=ownedShips.indexOf(ship.id)>=0, selected=currentShipId===ship.id;
+        var card=document.createElement('div');
+        card.className='ship-card'+(selected?' selected':'');
+        var cv=document.createElement('canvas'); cv.width=60;cv.height=60;
+        var cc=cv.getContext('2d'); cc.translate(30,32); cc.shadowBlur=14;cc.shadowColor=ship.color;
+        drawShipShape(cc,44,50,ship.color,ship.shape);
+        var name=document.createElement('div'); name.className='sn'; name.textContent=ship.name;
+        var stats=document.createElement('div'); stats.className='ss';
+        stats.innerHTML='SPD '+ship.speed+'<br>RATE '+Math.round(100/ship.cdMul)+'%';
+        var cost=document.createElement('div'); cost.className='sc';
+        cost.textContent=ship.cost===0?'FREE':ship.cost+' CR';
+        cost.style.color=owned?'#00ff88':credits>=ship.cost?'#ffdd33':'#ff5555';
+        var btn=document.createElement('button'); btn.className='sb';
+        if(selected){ btn.textContent='EQUIPPED'; btn.className='sb eq'; btn.disabled=true; }
+        else if(owned){ btn.textContent='SELECT'; btn.onclick=function(){ currentShipId=ship.id; saveProgress(); renderShipsGrid(); }; }
+        else if(credits>=ship.cost){ btn.textContent='BUY '+ship.cost; btn.onclick=function(){ if(credits>=ship.cost&&ownedShips.indexOf(ship.id)<0){ credits-=ship.cost; ownedShips.push(ship.id); currentShipId=ship.id; saveProgress(); updateCreditsUI(); renderShipsGrid(); playPower(); } }; }
+        else{ btn.textContent='NEED '+ship.cost; btn.className='sb no'; btn.disabled=true; }
+        card.appendChild(cv); card.appendChild(name); card.appendChild(cost); card.appendChild(stats); card.appendChild(btn);
+        shipsGridEl.appendChild(card);
+      })(SHIPS[i]);
+    }
+  }
+  function openHangar(){ startOv.classList.add('hidden'); shipSelOv.classList.remove('hidden'); updateCreditsUI(); renderShipsGrid(); }
+  function closeHangar(){ shipSelOv.classList.add('hidden'); startOv.classList.remove('hidden'); updateCreditsUI(); }
+
   function resize(){
-    W=window.innerWidth; H=window.innerHeight;
-    dpr=Math.max(1,window.devicePixelRatio||1);
-    canvas.width=W*dpr; canvas.height=H*dpr;
-    canvas.style.width=W+'px'; canvas.style.height=H+'px';
-    ctx.setTransform(1,0,0,1,0,0); ctx.scale(dpr,dpr);
-    initStars();
-    if(p1) p1.y=H-p1.h-30;
-    if(p2) p2.y=p2.h+30;
+    W=window.innerWidth;H=window.innerHeight;dpr=Math.max(1,window.devicePixelRatio||1);
+    canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';
+    ctx.setTransform(1,0,0,1,0,0);ctx.scale(dpr,dpr);initStars();
+    if(p1) p1.y=H-p1.h-30; if(p2) p2.y=p2.h+30;
   }
   window.addEventListener('resize',resize);
 
@@ -124,18 +201,16 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     stars=[];
     for(var i=0;i<200;i++) stars.push({x:rand(0,W),y:rand(0,H),s:rand(.5,2.5),v:rand(15,45),a:rand(.4,.9)});
   }
-
   function initAudio(){ if(audioCtx) return; try{ audioCtx=new(window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
-
   function beep(freq,freq2,dur,type,vol){
     if(!audioCtx) return;
     try{
-      var o=audioCtx.createOscillator(), g=audioCtx.createGain();
-      o.type=type||'square'; o.frequency.setValueAtTime(freq,audioCtx.currentTime);
+      var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.type=type||'square';o.frequency.setValueAtTime(freq,audioCtx.currentTime);
       if(freq2) o.frequency.exponentialRampToValueAtTime(freq2,audioCtx.currentTime+(dur||.08));
       g.gain.setValueAtTime(vol||.12,audioCtx.currentTime);
       g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+(dur||.08));
-      o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime+(dur||.08)+.02);
+      o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+(dur||.08)+.02);
     }catch(e){}
   }
   function playLaser(){ beep(900,320,.07,'square',.13); }
@@ -144,12 +219,12 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function playExplode(){
     if(!audioCtx) return;
     try{
-      var len=audioCtx.sampleRate*.28, buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate), d=buf.getChannelData(0);
+      var len=audioCtx.sampleRate*.28,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
       for(var i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2);
-      var src=audioCtx.createBufferSource(); src.buffer=buf;
-      var f=audioCtx.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1200;
-      var g=audioCtx.createGain(); g.gain.setValueAtTime(.5,audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(.01,audioCtx.currentTime+.25);
-      src.connect(f).connect(g).connect(audioCtx.destination); src.start();
+      var src=audioCtx.createBufferSource();src.buffer=buf;
+      var f=audioCtx.createBiquadFilter();f.type='lowpass';f.frequency.value=1200;
+      var g=audioCtx.createGain();g.gain.setValueAtTime(.5,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.01,audioCtx.currentTime+.25);
+      src.connect(f).connect(g).connect(audioCtx.destination);src.start();
     }catch(e){}
   }
   function playGameOver(){ [520,420,320,220].forEach(function(f,i){ setTimeout(function(){ beep(f,null,.18,'sawtooth',.14); },i*160); }); }
@@ -161,43 +236,23 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     amt=amt||18;
     for(var i=0;i<amt;i++){ var a=Math.random()*Math.PI*2,sp=rand(60,280); particles.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:rand(.4,.9),max:1,sz:rand(2,5),c:col}); }
   }
-
-  function mkPlayer(cx,y,pw,ph,col,facing){
-    return {x:cx-pw/2,y:y,w:pw,h:ph,speed:480,targetX:cx-pw/2,cd:0,rapid:0,triple:0,shield:0,inv:0,justShot:false,score:0,lives:3,color:col,facing:facing};
+  function mkPlayer(cx,y,pw,ph,col,facing,shipId){
+    var s=getShip(shipId);
+    return {x:cx-pw/2,y:y,w:pw,h:ph,speed:s.speed,cdMul:s.cdMul,targetX:cx-pw/2,cd:0,rapid:0,triple:0,shield:0,inv:0,justShot:false,score:0,lives:3,color:col,facing:facing,shipShape:s.shape};
   }
-
   function heartStr(lives){
-    var s='';
-    for(var i=0;i<Math.max(0,lives);i++) s+='&#9829;';
-    s+='<span style="opacity:.22">';
-    for(var i=0;i<Math.max(0,3-lives);i++) s+='&#9829;';
-    return s+'</span>';
+    var s=''; for(var i=0;i<Math.max(0,lives);i++) s+='&#9829;';
+    s+='<span style="opacity:.22">'; for(var j=0;j<Math.max(0,3-lives);j++) s+='&#9829;'; return s+'</span>';
   }
-
-  function showHUD(mode){
-    soloHUD.style.display=mode==='solo'?'':'none';
-    battleHUD.style.display=mode==='battle'?'':'none';
-  }
-
-  function updateSoloHUD(){
-    scoreEl.textContent=String(p1.score).padStart(6,'0');
-    levelEl.textContent='LVL '+level;
-    livesEl.innerHTML=heartStr(p1.lives);
-    hiStart.textContent=String(highScore);
-  }
-
-  function updateBattleHUD(){
-    p1ScoreEl.textContent=String(p1.score).padStart(6,'0');
-    p1LivesEl.innerHTML=heartStr(p1.lives);
-    p2ScoreEl.textContent=String(p2.score).padStart(6,'0');
-    p2LivesEl.innerHTML=heartStr(p2.lives);
-    arenaLevelEl.textContent='LVL '+level;
-  }
+  function showHUD(mode){ soloHUD.style.display=mode==='solo'?'':'none'; battleHUD.style.display=mode==='battle'?'':'none'; }
+  function updateSoloHUD(){ scoreEl.textContent=String(p1.score).padStart(6,'0'); levelEl.textContent='LVL '+level; livesEl.innerHTML=heartStr(p1.lives); hiStart.textContent=String(highScore); }
+  function updateBattleHUD(){ p1ScoreEl.textContent=String(p1.score).padStart(6,'0'); p1LivesEl.innerHTML=heartStr(p1.lives); p2ScoreEl.textContent=String(p2.score).padStart(6,'0'); p2LivesEl.innerHTML=heartStr(p2.lives); arenaLevelEl.textContent='LVL '+level; }
 
   function startSolo(){
     initAudio(); gameMode='solo';
+    var ship=getShip(currentShipId);
     var pw=Math.max(36,Math.min(64,W*.08)), ph=pw*1.25;
-    p1=mkPlayer(W/2,H-ph-30,pw,ph,'#ff00ff',-1); p2=null;
+    p1=mkPlayer(W/2,H-ph-30,pw,ph,ship.color,-1,currentShipId); p2=null;
     bullets=[];enemies=[];particles=[];powerups=[];
     level=1;kills=0;enemyTimer=0;shake=0;
     autoFire=($('autoStart')||{checked:false}).checked;
@@ -205,31 +260,30 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     powerBar.style.display='none';
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
   }
-
   function startBattle(){
     initAudio(); gameMode='battle';
     var pw=Math.max(30,Math.min(54,W*.072)), ph=pw*1.25;
-    p1=mkPlayer(W/2,H-ph-30,pw,ph,'#00ffff',-1);
-    p2=mkPlayer(W/2,ph+30,pw,ph,'#ff00ff',1);
+    p1=mkPlayer(W/2,H-ph-30,pw,ph,'#00ffff',-1,currentShipId);
+    p2=mkPlayer(W/2,ph+30,pw,ph,'#ff00ff',1,currentShipId);
     bullets=[];enemies=[];particles=[];powerups=[];
     level=1;kills=0;enemyTimer=0;shake=0;
     showHUD('battle'); updateBattleHUD();
     powerBar.style.display='none';
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
   }
-
   function togglePause(){
     if(state==='playing'){ state='paused'; pausedOv.classList.remove('hidden'); }
     else if(state==='paused'){ state='playing'; pausedOv.classList.add('hidden'); }
   }
-
   function returnToMenu(){
     state='start'; gameoverOv.classList.add('hidden'); pausedOv.classList.add('hidden');
-    startOv.classList.remove('hidden'); soloHUD.style.display=''; battleHUD.style.display='none';
+    startOv.classList.remove('hidden'); soloHUD.style.display=''; battleHUD.style.display='none'; updateCreditsUI();
   }
-
   function endGame(winner){
     state='gameover';
+    var totalScore=(p1?p1.score:0)+(gameMode==='battle'&&p2?p2.score:0);
+    var earned=Math.floor(totalScore/10);
+    credits+=earned; saveProgress(); crEarned.textContent=String(earned);
     if(winner==='p1'){ winnerEl.textContent='★ P1 WINS! ★'; winnerEl.style.color='#00ffff'; playWin(); }
     else if(winner==='p2'){ winnerEl.textContent='★ P2 WINS! ★'; winnerEl.style.color='#ff00ff'; playWin(); }
     else if(winner==='draw'){ winnerEl.textContent='DRAW!'; winnerEl.style.color='#fff'; playGameOver(); }
@@ -237,63 +291,43 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(gameMode==='solo'){
       var s=p1.score; if(s>highScore){ highScore=s; localStorage.setItem('neonArcadeHigh',String(s)); }
       finalScoreEl.textContent=String(s); finalHighEl.textContent=String(highScore); hiStart.textContent=String(highScore);
-    } else {
-      finalScoreEl.textContent='P1: '+p1.score+'  P2: '+p2.score; finalHighEl.textContent='';
-    }
-    gameoverOv.classList.remove('hidden');
+    } else { finalScoreEl.textContent='P1: '+p1.score+'  P2: '+p2.score; finalHighEl.textContent=''; }
+    updateCreditsUI(); gameoverOv.classList.remove('hidden');
   }
 
   function shootPlayer(p,owner){
     if(p.cd>0) return;
-    playLaser(); p.cd=p.rapid>0?.10:.20;
-    var cx=p.x+p.w/2, vy=p.facing*-950, fy=p.facing===-1?p.y:p.y+p.h;
+    playLaser(); p.cd=(p.rapid>0?.10:.20)*(p.cdMul||1);
+    var cx=p.x+p.w/2, vy=p.facing*950, fy=p.facing===-1?p.y:p.y+p.h;
     if(p.triple>0){
       bullets.push({x:cx-14,y:fy,vx:0,vy:vy,w:4,h:16,owner:owner});
       bullets.push({x:cx,y:fy,vx:0,vy:vy,w:4,h:18,owner:owner});
       bullets.push({x:cx+14,y:fy,vx:0,vy:vy,w:4,h:16,owner:owner});
-    } else {
-      bullets.push({x:cx,y:fy,vx:0,vy:vy,w:4,h:18,owner:owner});
-    }
+    } else { bullets.push({x:cx,y:fy,vx:0,vy:vy,w:4,h:18,owner:owner}); }
   }
 
   function spawnSoloEnemy(){
-    var isAlien=Math.random()<.55+Math.min(.25,level*.03);
-    var size=isAlien?rand(28,40):rand(32,52);
-    var poly=isAlien?null:[];
-    if(!isAlien) for(var i=0;i<9;i++) poly.push(.75+Math.random()*.35);
+    var isAlien=Math.random()<.55+Math.min(.25,level*.03), size=isAlien?rand(28,40):rand(32,52);
+    var poly=isAlien?null:[]; if(!isAlien) for(var i=0;i<9;i++) poly.push(.75+Math.random()*.35);
     enemies.push({type:isAlien?'alien':'asteroid',x:rand(size,W-size)-size/2,y:-size-10,w:size,h:size,vx:0,vy:rand(70,130)+level*14,hp:isAlien?1:level>3?3:2,rot:0,rs:rand(-1.8,1.8),phase:Math.random()*6.28,wob:isAlien?38:12,pts:isAlien?20:12,poly:poly});
   }
-
   function spawnBattleEnemy(){
     var fromLeft=Math.random()<.5, isAlien=Math.random()<.6+Math.min(.2,level*.025);
     var size=isAlien?rand(22,36):rand(28,46), spd=rand(90,160)+level*12;
-    var poly=isAlien?null:[];
-    if(!isAlien) for(var i=0;i<9;i++) poly.push(.75+Math.random()*.35);
+    var poly=isAlien?null:[]; if(!isAlien) for(var i=0;i<9;i++) poly.push(.75+Math.random()*.35);
     enemies.push({type:isAlien?'alien':'asteroid',x:fromLeft?-size:W+size,y:rand(H*.15,H*.85),w:size,h:size,vx:fromLeft?spd:-spd,vy:0,hp:isAlien?1:level>2?3:2,rot:0,rs:rand(-2,2),phase:Math.random()*6.28,wob:rand(30,70),pts:isAlien?20:15,poly:poly});
   }
-
-  function applyPowerup(p,type){
-    if(type==='rapid') p.rapid=8; else if(type==='triple') p.triple=8; else p.shield=8;
-  }
-
+  function applyPowerup(p,type){ if(type==='rapid') p.rapid=8; else if(type==='triple') p.triple=8; else p.shield=8; }
   function movePlayer(p,left,right,touch,dt){
-    if(touch.active){
-      p.targetX=Math.max(0,Math.min(W-p.w,touch.x-p.w/2));
-      p.x+=(p.targetX-p.x)*.32;
-    } else {
-      p.x+=((left?-1:0)+(right?1:0))*p.speed*dt;
-      p.x=Math.max(4,Math.min(W-p.w-4,p.x));
-    }
+    if(touch.active){ p.targetX=Math.max(0,Math.min(W-p.w,touch.x-p.w/2)); p.x+=(p.targetX-p.x)*.32; }
+    else { p.x+=((left?-1:0)+(right?1:0))*p.speed*dt; p.x=Math.max(4,Math.min(W-p.w-4,p.x)); }
     p.cd-=dt; p.rapid=Math.max(0,p.rapid-dt); p.triple=Math.max(0,p.triple-dt); p.shield=Math.max(0,p.shield-dt); p.inv=Math.max(0,p.inv-dt);
   }
-
   function hitPlayer(p,who){
     if(p.inv>0) return false;
     if(p.shield>0){ p.shield=0; shake=Math.max(shake,8); explode(p.x+p.w/2,p.y+p.h/2,p.color,10); return false; }
-    p.lives--; p.inv=2.0; shake=Math.max(shake,18);
-    playExplode(); explode(p.x+p.w/2,p.y+p.h/2,who==='p1'?'#00ffff':'#ff00ff',28); return true;
+    p.lives--; p.inv=2.0; shake=Math.max(shake,18); playExplode(); explode(p.x+p.w/2,p.y+p.h/2,who==='p1'?'#00ffff':'#ff00ff',28); return true;
   }
-
   function updatePowerBar(p){
     var active=null;
     if(p.shield>0) active={t:p.shield,m:8,txt:'SHIELD',c:'#00ffff'};
@@ -302,25 +336,20 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(active){ powerBar.style.display='block'; powerFill.style.width=(active.t/active.m*100)+'%'; powerFill.style.background=active.c; powerText.textContent=active.txt; }
     else powerBar.style.display='none';
   }
-
   function update(dt){
     if(state!=='playing') return;
     dt=Math.min(dt,.033);
     if(gameMode==='solo') updateSolo(dt); else updateBattle(dt);
     if(shake>0) shake*=.88;
   }
-
   function updateSolo(dt){
     if(!p1) return;
     gridOffset=(gridOffset+dt*45)%40;
     movePlayer(p1,keys['ArrowLeft']||keys['KeyA'],keys['ArrowRight']||keys['KeyD'],touchP1,dt);
     if((keys['Space']||autoFire||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
-
-    for(var i=bullets.length-1;i>=0;i--){ bullets[i].y+=bullets[i].vy*dt; if(bullets[i].y<-20) bullets.splice(i,1); }
-
+    for(var i=bullets.length-1;i>=0;i--){ bullets[i].y+=bullets[i].vy*dt; if(bullets[i].y<-20||bullets[i].y>H+20) bullets.splice(i,1); }
     enemyTimer-=dt;
     if(enemyTimer<=0){ enemyTimer=Math.max(.35,1.6-level*.11); var n=level<2?1:Math.random()<.25?2:1; for(var k=0;k<n;k++) spawnSoloEnemy(); }
-
     for(var i=enemies.length-1;i>=0;i--){
       var e=enemies[i]; e.y+=e.vy*dt; e.x+=Math.sin(e.y*.008+e.phase)*e.wob*dt; e.rot+=e.rs*dt;
       if(e.y>H+80){ enemies.splice(i,1); continue; }
@@ -337,19 +366,16 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       }
       if(dead) continue;
     }
-
     for(var i=powerups.length-1;i>=0;i--){
       var pu=powerups[i]; pu.y+=pu.vy*dt; pu.t+=dt;
       if(pu.y>H+40){ powerups.splice(i,1); continue; }
       if(circleHit(pu.x,pu.y,18,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.5)){ playPower(); applyPowerup(p1,pu.type); explode(pu.x,pu.y,pu.type==='rapid'?'#0088ff':pu.type==='triple'?'#ff00ff':'#00ffff',16); powerups.splice(i,1); }
     }
-
     for(var i=particles.length-1;i>=0;i--){ var p=particles[i]; p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=80*dt; if(p.life<=0) particles.splice(i,1); }
     if(particles.length>400) particles.splice(0,particles.length-400);
     if(kills>=16+level*4){ level++;kills=0;updateSoloHUD();explode(W/2,H*.3,'#fff',30); }
     updatePowerBar(p1);
   }
-
   function updateBattle(dt){
     if(!p1||!p2) return;
     gridOffset=(gridOffset+dt*20)%40;
@@ -357,12 +383,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     movePlayer(p2,keys['ArrowLeft'],keys['ArrowRight'],touchP2,dt);
     if((keys['Space']||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
     if((keys['Enter']||keys['ShiftRight']||keys['ShiftLeft']||p2.justShot)&&p2.cd<=0){ shootPlayer(p2,'p2'); p2.justShot=false; }
-
     for(var i=bullets.length-1;i>=0;i--){ var b=bullets[i]; b.x+=b.vx*dt;b.y+=b.vy*dt; if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20) bullets.splice(i,1); }
-
     enemyTimer-=dt;
     if(enemyTimer<=0){ enemyTimer=Math.max(.4,1.5-level*.09); spawnBattleEnemy(); if(level>2&&Math.random()<.3) spawnBattleEnemy(); }
-
     for(var i=enemies.length-1;i>=0;i--){
       var e=enemies[i]; e.x+=e.vx*dt; e.y+=Math.sin(e.x*.012+e.phase)*e.wob*dt; e.rot+=e.rs*dt;
       if(e.x<-110||e.x>W+110){ enemies.splice(i,1); continue; }
@@ -378,20 +401,17 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.42,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.4)){ hitPlayer(p1,'p1');enemies.splice(i,1);updateBattleHUD();continue; }
       if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.42,p2.x+p2.w/2,p2.y+p2.h/2,p2.w*.4)){ hitPlayer(p2,'p2');enemies.splice(i,1);updateBattleHUD();continue; }
     }
-
     for(var j=bullets.length-1;j>=0;j--){
       var b=bullets[j];
       if(b.owner==='p1'&&circleHit(b.x,b.y,8,p2.x+p2.w/2,p2.y+p2.h/2,p2.w*.42)){ bullets.splice(j,1); if(hitPlayer(p2,'p2')) p1.score+=100; updateBattleHUD(); }
       else if(b.owner==='p2'&&circleHit(b.x,b.y,8,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.42)){ bullets.splice(j,1); if(hitPlayer(p1,'p1')) p2.score+=100; updateBattleHUD(); }
     }
-
     for(var i=powerups.length-1;i>=0;i--){
       var pu=powerups[i]; pu.x+=pu.vx*dt;pu.y+=pu.vy*dt;pu.t+=dt;
       if(pu.y>H+40||pu.y<-40){ powerups.splice(i,1); continue; }
       if(circleHit(pu.x,pu.y,16,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.5)){ playPower();applyPowerup(p1,pu.type);explode(pu.x,pu.y,pu.type==='shield'?'#00ffff':pu.type==='triple'?'#ff00ff':'#0088ff',16);powerups.splice(i,1);continue; }
       if(circleHit(pu.x,pu.y,16,p2.x+p2.w/2,p2.y+p2.h/2,p2.w*.5)){ playPower();applyPowerup(p2,pu.type);explode(pu.x,pu.y,pu.type==='shield'?'#ff00ff':pu.type==='triple'?'#00ffff':'#0088ff',16);powerups.splice(i,1);continue; }
     }
-
     for(var i=particles.length-1;i>=0;i--){ var p=particles[i]; p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=60*dt; if(p.life<=0) particles.splice(i,1); }
     if(particles.length>500) particles.splice(0,particles.length-500);
     if(kills>=12+level*3){ level++;kills=0;updateBattleHUD();explode(W/2,H/2,'#fff',40); }
@@ -406,7 +426,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b0024');g.addColorStop(.5,'#050510');g.addColorStop(1,'#000');
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   }
-
   function drawStars(dt){
     ctx.save();
     for(var i=0;i<stars.length;i++){
@@ -415,7 +434,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     }
     ctx.restore();
   }
-
   function drawSoloGrid(){
     var hz=H*.58;
     ctx.save();
@@ -430,7 +448,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     }
     ctx.restore();
   }
-
   function drawBattleArena(){
     var mid=H/2;
     ctx.save();
@@ -445,7 +462,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(W,mid);ctx.stroke();
     ctx.setLineDash([]);ctx.restore();
   }
-
   function drawShip(p){
     ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);
     if(p.facing===1) ctx.scale(1,-1);
@@ -454,13 +470,12 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       ctx.beginPath();ctx.arc(0,2,p.w*.85,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
     }
     var blink=p.inv>0?.5+.5*Math.sin(Date.now()*.02):1; ctx.globalAlpha=blink;
-    ctx.shadowBlur=22;ctx.shadowColor=p.color;ctx.fillStyle=p.color;ctx.strokeStyle='#fff';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(0,-p.h*.52);ctx.lineTo(-p.w*.48,p.h*.48);ctx.lineTo(-p.w*.20,p.h*.28);ctx.lineTo(p.w*.20,p.h*.28);ctx.lineTo(p.w*.48,p.h*.48);ctx.closePath();ctx.fill();ctx.stroke();
-    ctx.shadowBlur=14;ctx.shadowColor='#fff';ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-p.h*.06,p.w*.17,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=22;ctx.shadowColor=p.color;
+    drawShipShape(ctx,p.w,p.h,p.color,p.shipShape);
+    ctx.shadowBlur=14;ctx.shadowColor='#fff';ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-p.h*.06,p.w*.15,0,Math.PI*2);ctx.fill();
     var fl=rand(6,14);ctx.fillStyle=p.color+'cc';ctx.shadowBlur=18;ctx.shadowColor=p.color;ctx.fillRect(-p.w*.18,p.h*.3,p.w*.14,fl);ctx.fillRect(p.w*.04,p.h*.3,p.w*.14,fl);
     ctx.restore();
   }
-
   function drawEnemy(e){
     ctx.save();ctx.translate(e.x+e.w/2,e.y+e.h/2);ctx.rotate(e.rot);
     if(e.type==='asteroid'){
@@ -473,7 +488,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     }
     ctx.restore();
   }
-
   function render(dt){
     drawBg(); drawStars(dt);
     if(gameMode==='solo') drawSoloGrid(); else drawBattleArena();
@@ -508,9 +522,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     keys[e.code]=true; if(e.code==='KeyP') togglePause(); if(state==='paused'&&e.code==='Enter') togglePause();
   });
   window.addEventListener('keyup',function(e){ keys[e.code]=false; });
-
   function cPos(t){ var r=canvas.getBoundingClientRect(); return{x:(t.clientX-r.left)*(W/r.width),y:(t.clientY-r.top)*(H/r.height)}; }
-
   canvas.addEventListener('touchstart',function(e){
     e.preventDefault(); initAudio();
     if(state==='start'||state==='gameover') return;
@@ -520,24 +532,25 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       if(gameMode==='battle'){
         if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x;p1.justShot=true; }
         else{ touchP2.active=true;touchP2.x=p.x;p2.justShot=true; }
-      } else { touchP1.active=true;touchP1.x=p.x; if(p.y<H*.6) p1.justShot=true; }
+      } else { touchP1.active=true;touchP1.x=p.x; p1.justShot=true; }
     }
   },{passive:false});
   canvas.addEventListener('touchmove',function(e){
     e.preventDefault();
     for(var i=0;i<e.changedTouches.length;i++){
       var t=e.changedTouches[i],p=cPos(t);
-      if(gameMode==='battle'){
-        if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x; } else{ touchP2.active=true;touchP2.x=p.x; }
-      } else{ touchP1.x=p.x; }
+      if(gameMode==='battle'){ if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x; } else{ touchP2.active=true;touchP2.x=p.x; } }
+      else{ touchP1.x=p.x; }
     }
   },{passive:false});
   canvas.addEventListener('touchend',function(e){ e.preventDefault(); if(e.touches.length===0){touchP1.active=false;touchP2.active=false;} },{passive:false});
-  canvas.addEventListener('mousedown',function(e){ initAudio(); if(state==='playing'&&gameMode==='solo'&&e.clientY<H*.6&&p1) p1.justShot=true; });
+  canvas.addEventListener('mousedown',function(e){ initAudio(); if(state==='playing'&&gameMode==='solo'&&p1) p1.justShot=true; });
   document.addEventListener('touchmove',function(e){ if(e.target===canvas) e.preventDefault(); },{passive:false});
 
   $('soloBtn').addEventListener('click',startSolo);
   $('battleBtn').addEventListener('click',startBattle);
+  $('hangarBtn').addEventListener('click',openHangar);
+  $('hangarBackBtn').addEventListener('click',closeHangar);
   $('restartBtn').addEventListener('click',function(){ if(gameMode==='solo') startSolo(); else startBattle(); });
   $('menuBtn').addEventListener('click',returnToMenu);
   $('pauseBtn').addEventListener('click',togglePause);
@@ -549,11 +562,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     var dt=Math.min((t-lastTime)/1000,.033)||.016; lastTime=t;
     update(dt); render(dt);
   }
-
-  showHUD('solo');
-  hiStart.textContent=String(highScore);
-  resize();
-  requestAnimationFrame(loop);
+  showHUD('solo'); hiStart.textContent=String(highScore); updateCreditsUI(); resize(); requestAnimationFrame(loop);
 })();
 </script>
 </body>

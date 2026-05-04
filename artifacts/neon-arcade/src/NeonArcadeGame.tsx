@@ -3,14 +3,21 @@ import { useEffect, useRef } from "react";
 type GameMode = "solo" | "battle";
 type BulletOwner = "p1" | "p2";
 
+interface Ship {
+  id: string; name: string; cost: number;
+  speed: number; cdMul: number; shape: string; color: string;
+}
+
 interface Player {
   x: number; y: number; w: number; h: number;
-  speed: number; targetX: number;
+  speed: number; cdMul: number;
+  targetX: number;
   cd: number; rapid: number; triple: number; shield: number; inv: number;
   justShot: boolean;
   score: number; lives: number;
   color: string;
   facing: -1 | 1;
+  shipShape: string;
 }
 interface Bullet { x: number; y: number; vx: number; vy: number; w: number; h: number; owner: BulletOwner; }
 interface Enemy { type: string; x: number; y: number; w: number; h: number; vx: number; vy: number; hp: number; rot: number; rs: number; phase: number; wob: number; pts: number; poly: number[] | null; }
@@ -18,11 +25,57 @@ interface Particle { x: number; y: number; vx: number; vy: number; life: number;
 interface Powerup { x: number; y: number; vx: number; vy: number; w: number; h: number; type: string; t: number; }
 interface Star { x: number; y: number; s: number; v: number; a: number; }
 
+const SHIPS: Ship[] = [
+  { id: "viper",   name: "VIPER X-1", cost: 0,    speed: 480, cdMul: 1.00, shape: "arrow",   color: "#00ffff" },
+  { id: "falcon",  name: "FALCON Z",  cost: 250,  speed: 540, cdMul: 0.80, shape: "wing",    color: "#ff66cc" },
+  { id: "phoenix", name: "PHOENIX",   cost: 700,  speed: 500, cdMul: 0.90, shape: "phoenix", color: "#ff8800" },
+  { id: "nova",    name: "NOVA STAR", cost: 1500, speed: 560, cdMul: 0.65, shape: "diamond", color: "#ffdd33" },
+];
+
+function getShip(id: string): Ship { return SHIPS.find(s => s.id === id) || SHIPS[0]; }
+
+function drawShipShape(ctx: CanvasRenderingContext2D, w: number, h: number, color: string, shape: string) {
+  ctx.fillStyle = color; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (shape === "wing") {
+    ctx.moveTo(0, -h * 0.5);
+    ctx.lineTo(-w * 0.55, h * 0.42);
+    ctx.lineTo(-w * 0.3, h * 0.5);
+    ctx.lineTo(-w * 0.1, h * 0.28);
+    ctx.lineTo(w * 0.1, h * 0.28);
+    ctx.lineTo(w * 0.3, h * 0.5);
+    ctx.lineTo(w * 0.55, h * 0.42);
+  } else if (shape === "phoenix") {
+    ctx.moveTo(0, -h * 0.55);
+    ctx.lineTo(-w * 0.3, -h * 0.05);
+    ctx.lineTo(-w * 0.5, h * 0.5);
+    ctx.lineTo(-w * 0.15, h * 0.32);
+    ctx.lineTo(0, h * 0.5);
+    ctx.lineTo(w * 0.15, h * 0.32);
+    ctx.lineTo(w * 0.5, h * 0.5);
+    ctx.lineTo(w * 0.3, -h * 0.05);
+  } else if (shape === "diamond") {
+    ctx.moveTo(0, -h * 0.55);
+    ctx.lineTo(-w * 0.45, 0);
+    ctx.lineTo(-w * 0.18, h * 0.4);
+    ctx.lineTo(0, h * 0.5);
+    ctx.lineTo(w * 0.18, h * 0.4);
+    ctx.lineTo(w * 0.45, 0);
+  } else {
+    ctx.moveTo(0, -h * 0.52);
+    ctx.lineTo(-w * 0.48, h * 0.48);
+    ctx.lineTo(-w * 0.20, h * 0.28);
+    ctx.lineTo(w * 0.20, h * 0.28);
+    ctx.lineTo(w * 0.48, h * 0.48);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+
 export default function NeonArcadeGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
+    const canvas = canvasRef.current as HTMLCanvasElement;
     if (!canvas) return;
     const ctx = canvas.getContext("2d")!;
 
@@ -44,19 +97,31 @@ export default function NeonArcadeGame() {
     const startOverlay = $("start");
     const pausedOverlay = $("paused");
     const gameoverOverlay = $("gameover");
+    const shipSelectOverlay = $("shipSelect");
     const soloStartBtn = $("soloStartBtn");
     const battleStartBtn = $("battleStartBtn");
+    const hangarBtn = $("hangarBtn");
+    const hangarBackBtn = $("hangarBackBtn");
     const restartBtn = $("restartBtn");
     const menuBtn = $("menuBtn");
     const highStart = $("highScoreStart");
+    const creditsStart = $("creditsStart");
+    const creditsHangar = $("creditsHangar");
+    const creditsEarnedEl = $("creditsEarned");
     const finalScoreEl = $("finalScore");
     const finalHighEl = $("finalHigh");
     const winnerEl = $("winnerText");
+    const shipsGridEl = $("shipsGrid");
 
     let W = 0, H = 0, dpr = 1, lastTime = 0, animFrameId = 0;
     let state = "start";
     let gameMode: GameMode = "solo";
     let highScore = parseInt(localStorage.getItem("neonArcadeHigh") || "0");
+    let credits = parseInt(localStorage.getItem("neonCredits") || "0");
+    let ownedShips: string[] = JSON.parse(localStorage.getItem("neonOwnedShips") || '["viper"]');
+    let currentShipId = localStorage.getItem("neonCurrentShip") || "viper";
+    if (!ownedShips.includes(currentShipId)) currentShipId = "viper";
+
     let level = 1, kills = 0;
     let p1: Player | null = null;
     let p2: Player | null = null;
@@ -71,6 +136,84 @@ export default function NeonArcadeGame() {
     let touchP1 = { active: false, x: 0 };
     let touchP2 = { active: false, x: 0 };
     let audioCtx: AudioContext | null = null;
+
+    function saveProgress() {
+      localStorage.setItem("neonCredits", String(credits));
+      localStorage.setItem("neonOwnedShips", JSON.stringify(ownedShips));
+      localStorage.setItem("neonCurrentShip", currentShipId);
+    }
+
+    function updateCreditsUI() {
+      creditsStart.textContent = String(credits);
+      creditsHangar.textContent = String(credits);
+    }
+
+    function renderShipsGrid() {
+      shipsGridEl.innerHTML = "";
+      for (const ship of SHIPS) {
+        const owned = ownedShips.includes(ship.id);
+        const selected = currentShipId === ship.id;
+        const card = document.createElement("div");
+        card.className = "ship-card" + (selected ? " selected" : "");
+
+        const cv = document.createElement("canvas");
+        cv.width = 60; cv.height = 60;
+        cv.className = "ship-preview";
+        const cctx = cv.getContext("2d")!;
+        cctx.translate(30, 32);
+        cctx.shadowBlur = 14; cctx.shadowColor = ship.color;
+        drawShipShape(cctx, 44, 50, ship.color, ship.shape);
+
+        const name = document.createElement("div");
+        name.className = "ship-name";
+        name.textContent = ship.name;
+
+        const stats = document.createElement("div");
+        stats.className = "ship-stats";
+        stats.innerHTML = `SPD ${ship.speed}<br/>RATE ${Math.round(100 / ship.cdMul)}%`;
+
+        const cost = document.createElement("div");
+        cost.className = "ship-cost";
+        cost.textContent = ship.cost === 0 ? "FREE" : `${ship.cost} CR`;
+        cost.style.color = owned ? "#00ff88" : credits >= ship.cost ? "#ffdd33" : "#ff5555";
+
+        const btn = document.createElement("button");
+        btn.className = "ship-btn";
+        if (selected) {
+          btn.textContent = "EQUIPPED";
+          btn.classList.add("equipped");
+          btn.disabled = true;
+        } else if (owned) {
+          btn.textContent = "SELECT";
+          btn.onclick = () => { currentShipId = ship.id; saveProgress(); renderShipsGrid(); };
+        } else if (credits >= ship.cost) {
+          btn.textContent = `BUY ${ship.cost}`;
+          btn.onclick = () => {
+            if (credits >= ship.cost && !ownedShips.includes(ship.id)) {
+              credits -= ship.cost;
+              ownedShips.push(ship.id);
+              currentShipId = ship.id;
+              saveProgress(); updateCreditsUI(); renderShipsGrid();
+              playPower();
+            }
+          };
+        } else {
+          btn.textContent = `NEED ${ship.cost}`;
+          btn.classList.add("buy-cant");
+          btn.disabled = true;
+        }
+
+        card.appendChild(cv);
+        card.appendChild(name);
+        card.appendChild(cost);
+        card.appendChild(stats);
+        card.appendChild(btn);
+        shipsGridEl.appendChild(card);
+      }
+    }
+
+    function openHangar() { startOverlay.classList.add("hidden"); shipSelectOverlay.classList.remove("hidden"); updateCreditsUI(); renderShipsGrid(); }
+    function closeHangar() { shipSelectOverlay.classList.add("hidden"); startOverlay.classList.remove("hidden"); updateCreditsUI(); }
 
     function resize() {
       W = window.innerWidth; H = window.innerHeight;
@@ -142,8 +285,14 @@ export default function NeonArcadeGame() {
       }
     }
 
-    function makePlayer(cx: number, y: number, pw: number, ph: number, color: string, facing: -1 | 1): Player {
-      return { x: cx - pw / 2, y, w: pw, h: ph, speed: 480, targetX: cx - pw / 2, cd: 0, rapid: 0, triple: 0, shield: 0, inv: 0, justShot: false, score: 0, lives: 3, color, facing };
+    function makePlayer(cx: number, y: number, pw: number, ph: number, color: string, facing: -1 | 1, shipId: string): Player {
+      const ship = getShip(shipId);
+      return {
+        x: cx - pw / 2, y, w: pw, h: ph,
+        speed: ship.speed, cdMul: ship.cdMul,
+        targetX: cx - pw / 2, cd: 0, rapid: 0, triple: 0, shield: 0, inv: 0, justShot: false,
+        score: 0, lives: 3, color, facing, shipShape: ship.shape,
+      };
     }
 
     function showHUD(mode: GameMode) {
@@ -173,14 +322,14 @@ export default function NeonArcadeGame() {
     function startSolo() {
       initAudio();
       gameMode = "solo";
+      const ship = getShip(currentShipId);
       const pw = Math.max(36, Math.min(64, W * 0.08)), ph = pw * 1.25;
-      p1 = makePlayer(W / 2, H - ph - 30, pw, ph, "#ff00ff", -1);
+      p1 = makePlayer(W / 2, H - ph - 30, pw, ph, ship.color, -1, currentShipId);
       p2 = null;
       bullets = []; enemies = []; particles = []; powerups = [];
       level = 1; kills = 0; enemyTimer = 0; shake = 0;
       autoFire = (document.getElementById("autoStart") as HTMLInputElement)?.checked ?? false;
-      showHUD("solo");
-      updateSoloHUD();
+      showHUD("solo"); updateSoloHUD();
       powerBar.style.display = "none";
       state = "playing";
       startOverlay.classList.add("hidden");
@@ -191,12 +340,11 @@ export default function NeonArcadeGame() {
       initAudio();
       gameMode = "battle";
       const pw = Math.max(32, Math.min(56, W * 0.075)), ph = pw * 1.25;
-      p1 = makePlayer(W / 2, H - ph - 30, pw, ph, "#00ffff", -1);
-      p2 = makePlayer(W / 2, ph + 30, pw, ph, "#ff00ff", 1);
+      p1 = makePlayer(W / 2, H - ph - 30, pw, ph, "#00ffff", -1, currentShipId);
+      p2 = makePlayer(W / 2, ph + 30, pw, ph, "#ff00ff", 1, currentShipId);
       bullets = []; enemies = []; particles = []; powerups = [];
       level = 1; kills = 0; enemyTimer = 0; shake = 0;
-      showHUD("battle");
-      updateBattleHUD();
+      showHUD("battle"); updateBattleHUD();
       powerBar.style.display = "none";
       state = "playing";
       startOverlay.classList.add("hidden");
@@ -215,10 +363,17 @@ export default function NeonArcadeGame() {
       startOverlay.classList.remove("hidden");
       soloHUD.style.display = "";
       battleHUD.style.display = "none";
+      updateCreditsUI();
     }
 
     function endGame(winner?: "p1" | "p2" | "draw") {
       state = "gameover";
+      const totalScore = (p1?.score || 0) + (gameMode === "battle" ? (p2?.score || 0) : 0);
+      const earned = Math.floor(totalScore / 10);
+      credits += earned;
+      saveProgress();
+      creditsEarnedEl.textContent = String(earned);
+
       if (winner === "p1") { winnerEl.textContent = "★ P1 WINS! ★"; winnerEl.style.color = "#00ffff"; playWin(); }
       else if (winner === "p2") { winnerEl.textContent = "★ P2 WINS! ★"; winnerEl.style.color = "#ff00ff"; playWin(); }
       else if (winner === "draw") { winnerEl.textContent = "DRAW!"; winnerEl.style.color = "#ffffff"; playGameOver(); }
@@ -233,15 +388,17 @@ export default function NeonArcadeGame() {
         finalScoreEl.textContent = `P1: ${p1!.score}  P2: ${p2!.score}`;
         finalHighEl.textContent = "";
       }
+      updateCreditsUI();
       gameoverOverlay.classList.remove("hidden");
     }
 
     function shootPlayer(p: Player, owner: BulletOwner) {
       if (p.cd > 0) return;
       playLaser();
-      p.cd = p.rapid > 0 ? 0.10 : 0.20;
+      p.cd = (p.rapid > 0 ? 0.10 : 0.20) * (p.cdMul || 1);
       const cx = p.x + p.w / 2;
-      const vy = p.facing * -950;
+      // facing = -1 means shoots up (negative y); facing = +1 shoots down
+      const vy = p.facing * 950;
       const fy = p.facing === -1 ? p.y : p.y + p.h;
       if (p.triple > 0) {
         bullets.push({ x: cx - 14, y: fy, vx: 0, vy, w: 4, h: 16, owner });
@@ -340,7 +497,7 @@ export default function NeonArcadeGame() {
 
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i]; b.y += b.vy * dt;
-        if (b.y < -20) bullets.splice(i, 1);
+        if (b.y < -20 || b.y > H + 20) bullets.splice(i, 1);
       }
 
       enemyTimer -= dt;
@@ -561,13 +718,10 @@ export default function NeonArcadeGame() {
       }
       const blink = p.inv > 0 ? 0.5 + 0.5 * Math.sin(Date.now() * 0.02) : 1;
       ctx.globalAlpha = blink;
-      ctx.shadowBlur = 22; ctx.shadowColor = p.color; ctx.fillStyle = p.color; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, -p.h * 0.52); ctx.lineTo(-p.w * 0.48, p.h * 0.48);
-      ctx.lineTo(-p.w * 0.20, p.h * 0.28); ctx.lineTo(p.w * 0.20, p.h * 0.28);
-      ctx.lineTo(p.w * 0.48, p.h * 0.48); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 22; ctx.shadowColor = p.color;
+      drawShipShape(ctx, p.w, p.h, p.color, p.shipShape);
       ctx.shadowBlur = 14; ctx.shadowColor = "#fff"; ctx.fillStyle = "#fff";
-      ctx.beginPath(); ctx.arc(0, -p.h * 0.06, p.w * 0.17, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -p.h * 0.06, p.w * 0.15, 0, Math.PI * 2); ctx.fill();
       const fl = rand(6, 14);
       ctx.fillStyle = p.color + "cc"; ctx.shadowBlur = 18; ctx.shadowColor = p.color;
       ctx.fillRect(-p.w * 0.18, p.h * 0.3, p.w * 0.14, fl);
@@ -654,7 +808,7 @@ export default function NeonArcadeGame() {
           else { touchP2.active = true; touchP2.x = p.x; p2!.justShot = true; }
         } else {
           touchP1.active = true; touchP1.x = p.x;
-          if (p.y < H * 0.6) p1!.justShot = true;
+          p1!.justShot = true;
         }
       }
     }
@@ -674,7 +828,7 @@ export default function NeonArcadeGame() {
     }
     function onMouseDown(e: MouseEvent) {
       initAudio();
-      if (state === "playing" && gameMode === "solo" && e.clientY < H * 0.6 && p1) p1.justShot = true;
+      if (state === "playing" && gameMode === "solo" && p1) p1.justShot = true;
     }
     function onDocTouchMove(e: TouchEvent) { if (e.target === canvas) e.preventDefault(); }
 
@@ -696,6 +850,8 @@ export default function NeonArcadeGame() {
 
     soloStartBtn?.addEventListener("click", startSolo);
     battleStartBtn?.addEventListener("click", startBattle);
+    hangarBtn?.addEventListener("click", openHangar);
+    hangarBackBtn?.addEventListener("click", closeHangar);
     restartBtn?.addEventListener("click", () => { gameMode === "solo" ? startSolo() : startBattle(); });
     menuBtn?.addEventListener("click", returnToMenu);
     $("pauseBtn")?.addEventListener("click", togglePause);
@@ -705,6 +861,7 @@ export default function NeonArcadeGame() {
     window.addEventListener("resize", resize);
     resize();
     highStart.textContent = String(highScore);
+    updateCreditsUI();
     animFrameId = requestAnimationFrame(loop);
 
     return () => {

@@ -322,3 +322,90 @@ html, body, #root {
   margin: 10px 0;
   font-size: 13px;
 }
+
+.ships-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  width: min(640px, 92vw);
+}
+
+.ship-card {
+  background: rgba(0, 0, 0, 0.55);
+  border: 2px solid rgba(0, 255, 255, 0.3);
+  border-radius: 10px;
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  transition: transform .15s, border-color .2s, box-shadow .2s;
+}
+
+.ship-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--cyan);
+  box-shadow: 0 4px 18px rgba(0, 255, 255, 0.3);
+}
+
+.ship-card.selected {
+  border-color: #00ff88;
+  background: rgba(0, 255, 136, 0.08);
+  box-shadow: 0 0 18px rgba(0, 255, 136, 0.4);
+}
+
+.ship-card .ship-preview {
+  display: block;
+}
+
+.ship-card .ship-name {
+  color: var(--cyan);
+  text-shadow: 0 0 6px var(--cyan);
+  font-size: 9px;
+  margin-top: 4px;
+  text-align: center;
+}
+
+.ship-card .ship-stats {
+  font-size: 7px;
+  color: #aef;
+  opacity: 0.85;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.ship-card .ship-cost {
+  font-size: 9px;
+  margin: 4px 0;
+}
+
+.ship-card .ship-btn {
+  background: transparent;
+  border: 2px solid var(--cyan);
+  color: #fff;
+  padding: 6px 10px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8px;
+  cursor: pointer;
+  border-radius: 6px;
+  pointer-events: auto;
+  margin-top: 4px;
+}
+
+.ship-card .ship-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ship-card .ship-btn.equipped {
+  border-color: #00ff88;
+  color: #00ff88;
+  text-shadow: 0 0 4px #00ff88;
+}
+
+.ship-card .ship-btn.buy-cant {
+  border-color: #ff5555;
+  color: #ff5555;
+}
