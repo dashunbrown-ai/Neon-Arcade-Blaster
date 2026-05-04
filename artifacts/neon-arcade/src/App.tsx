@@ -40,6 +40,7 @@ function App() {
       </div>
 
       <div id="pauseBtn">⏸</div>
+      <div id="musicBtn" title="Toggle Music">♪</div>
 
       <div id="start" className="overlay">
         <h1 className="neon-title">

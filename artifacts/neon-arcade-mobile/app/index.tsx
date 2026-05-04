@@ -1,7 +1,7 @@
 import { StatusBar } from "expo-status-bar";
 import { useRef } from "react";
-import { Platform, StyleSheet, View } from "react-native";
-import WebView from "react-native-webview";
+import { Platform, StyleSheet, Vibration, View } from "react-native";
+import WebView, { type WebViewMessageEvent } from "react-native-webview";
 
 import { GAME_HTML } from "@/constants/gameHtml";
 
@@ -46,7 +46,16 @@ function WebGame() {
         showsVerticalScrollIndicator={false}
         contentInsetAdjustmentBehavior="never"
         automaticallyAdjustContentInsets={false}
-        onMessage={() => {}}
+        onMessage={(e: WebViewMessageEvent) => {
+          try {
+            const msg = JSON.parse(e.nativeEvent.data);
+            if (msg?.type === "vibrate") {
+              const v = msg.ms;
+              if (typeof v === "number") Vibration.vibrate(v);
+              else if (Array.isArray(v)) Vibration.vibrate(v);
+            }
+          } catch {}
+        }}
       />
     </View>
   );

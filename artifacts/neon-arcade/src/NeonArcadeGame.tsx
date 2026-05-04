@@ -118,6 +118,9 @@ export default function NeonArcadeGame() {
     let gameMode: GameMode = "solo";
     let highScore = parseInt(localStorage.getItem("neonArcadeHigh") || "0");
     let credits = parseInt(localStorage.getItem("neonCredits") || "0");
+    let musicOn = localStorage.getItem("neonMusic") !== "off";
+    let savedAuto = localStorage.getItem("neonAuto") === "on";
+    let musicTimeoutId: number | null = null;
     let ownedShips: string[] = JSON.parse(localStorage.getItem("neonOwnedShips") || '["viper"]');
     let currentShipId = localStorage.getItem("neonCurrentShip") || "viper";
     if (!ownedShips.includes(currentShipId)) currentShipId = "viper";
@@ -157,12 +160,12 @@ export default function NeonArcadeGame() {
         card.className = "ship-card" + (selected ? " selected" : "");
 
         const cv = document.createElement("canvas");
-        cv.width = 60; cv.height = 60;
+        cv.width = 44; cv.height = 44;
         cv.className = "ship-preview";
         const cctx = cv.getContext("2d")!;
-        cctx.translate(30, 32);
-        cctx.shadowBlur = 14; cctx.shadowColor = ship.color;
-        drawShipShape(cctx, 44, 50, ship.color, ship.shape);
+        cctx.translate(22, 24);
+        cctx.shadowBlur = 10; cctx.shadowColor = ship.color;
+        drawShipShape(cctx, 30, 36, ship.color, ship.shape);
 
         const name = document.createElement("div");
         name.className = "ship-name";
@@ -251,6 +254,54 @@ export default function NeonArcadeGame() {
 
     const playLaser = () => beep({ freq: 900, freq2: 320, dur: 0.07, type: "square", vol: 0.13 });
     const playHit = () => beep({ freq: 220, dur: 0.04, type: "sawtooth", vol: 0.06 });
+
+    function vibrate(ms: number | number[]) {
+      try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+      try {
+        const w: any = window;
+        if (w.ReactNativeWebView?.postMessage) w.ReactNativeWebView.postMessage(JSON.stringify({ type: "vibrate", ms }));
+      } catch (e) {}
+    }
+
+    function playNote(when: number, freq: number, dur: number, type: OscillatorType, vol: number) {
+      if (!audioCtx) return;
+      try {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, when);
+        g.gain.setValueAtTime(0, when);
+        g.gain.linearRampToValueAtTime(vol, when + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        o.connect(g).connect(audioCtx.destination); o.start(when); o.stop(when + dur + 0.05);
+      } catch (e) {}
+    }
+
+    const BASS = [55, 55, 73.42, 65.41, 49, 49, 73.42, 82.41];
+    const ARP  = [220, 277.18, 329.63, 440, 329.63, 277.18, 220, 329.63];
+    function scheduleMusic() {
+      if (!musicOn || !audioCtx) { musicTimeoutId = null; return; }
+      const beat = 0.22;
+      const t = audioCtx.currentTime;
+      for (let i = 0; i < 8; i++) {
+        playNote(t + i * beat, BASS[i % BASS.length], beat * 0.85, "sawtooth", 0.05);
+      }
+      for (let i = 0; i < 16; i++) {
+        playNote(t + i * (beat / 2), ARP[i % ARP.length] * (i % 4 === 0 ? 1 : 1), 0.10, "square", 0.025);
+      }
+      musicTimeoutId = window.setTimeout(scheduleMusic, 8 * beat * 1000 - 50);
+    }
+    function startMusic() { if (!audioCtx || musicTimeoutId !== null) return; scheduleMusic(); }
+    function stopMusic() { if (musicTimeoutId !== null) { clearTimeout(musicTimeoutId); musicTimeoutId = null; } }
+    function updateMusicBtn() {
+      const b = document.getElementById("musicBtn");
+      if (b) { b.classList.toggle("off", !musicOn); b.textContent = musicOn ? "♪" : "♪̸"; }
+    }
+    function toggleMusic() {
+      initAudio();
+      musicOn = !musicOn;
+      localStorage.setItem("neonMusic", musicOn ? "on" : "off");
+      if (musicOn) startMusic(); else stopMusic();
+      updateMusicBtn();
+    }
     function playPower() {
       beep({ freq: 600, dur: 0.07 });
       setTimeout(() => beep({ freq: 800, dur: 0.07 }), 70);
@@ -328,7 +379,11 @@ export default function NeonArcadeGame() {
       p2 = null;
       bullets = []; enemies = []; particles = []; powerups = [];
       level = 1; kills = 0; enemyTimer = 0; shake = 0;
-      autoFire = (document.getElementById("autoStart") as HTMLInputElement)?.checked ?? false;
+      autoFire = savedAuto;
+      const aHud = document.getElementById("autofire") as HTMLInputElement | null;
+      const aStart = document.getElementById("autoStart") as HTMLInputElement | null;
+      if (aHud) aHud.checked = autoFire;
+      if (aStart) aStart.checked = autoFire;
       showHUD("solo"); updateSoloHUD();
       powerBar.style.display = "none";
       state = "playing";
@@ -394,7 +449,7 @@ export default function NeonArcadeGame() {
 
     function shootPlayer(p: Player, owner: BulletOwner) {
       if (p.cd > 0) return;
-      playLaser();
+      playLaser(); vibrate(8);
       p.cd = (p.rapid > 0 ? 0.10 : 0.20) * (p.cdMul || 1);
       const cx = p.x + p.w / 2;
       // facing = -1 means shoots up (negative y); facing = +1 shoots down
@@ -461,9 +516,9 @@ export default function NeonArcadeGame() {
 
     function hitPlayer(p: Player, who: "p1" | "p2"): boolean {
       if (p.inv > 0) return false;
-      if (p.shield > 0) { p.shield = 0; shake = Math.max(shake, 8); explode(p.x + p.w / 2, p.y + p.h / 2, p.color, 10); return false; }
+      if (p.shield > 0) { p.shield = 0; shake = Math.max(shake, 8); explode(p.x + p.w / 2, p.y + p.h / 2, p.color, 10); vibrate(40); return false; }
       p.lives--; p.inv = 2.0; shake = Math.max(shake, 18);
-      playExplode();
+      playExplode(); vibrate([60, 30, 80]);
       explode(p.x + p.w / 2, p.y + p.h / 2, who === "p1" ? "#00ffff" : "#ff00ff", 28);
       return true;
     }
@@ -856,7 +911,29 @@ export default function NeonArcadeGame() {
     menuBtn?.addEventListener("click", returnToMenu);
     $("pauseBtn")?.addEventListener("click", togglePause);
     $("paused")?.addEventListener("click", togglePause);
-    autoFireEl?.addEventListener("change", (e) => { autoFire = (e.target as HTMLInputElement).checked; });
+    $("musicBtn")?.addEventListener("click", toggleMusic);
+    function syncAuto(v: boolean) {
+      autoFire = v; savedAuto = v; localStorage.setItem("neonAuto", v ? "on" : "off");
+      const a1 = document.getElementById("autofire") as HTMLInputElement | null;
+      const a2 = document.getElementById("autoStart") as HTMLInputElement | null;
+      if (a1) a1.checked = v; if (a2) a2.checked = v;
+    }
+    autoFireEl?.addEventListener("change", (e) => syncAuto((e.target as HTMLInputElement).checked));
+    document.getElementById("autoStart")?.addEventListener("change", (e) => syncAuto((e.target as HTMLInputElement).checked));
+    {
+      const a1 = document.getElementById("autofire") as HTMLInputElement | null;
+      const a2 = document.getElementById("autoStart") as HTMLInputElement | null;
+      if (a1) a1.checked = savedAuto; if (a2) a2.checked = savedAuto;
+    }
+    updateMusicBtn();
+    // start music on first user interaction
+    const firstInteract = () => {
+      initAudio(); if (musicOn) startMusic();
+      document.removeEventListener("pointerdown", firstInteract);
+      document.removeEventListener("keydown", firstInteract);
+    };
+    document.addEventListener("pointerdown", firstInteract);
+    document.addEventListener("keydown", firstInteract);
 
     window.addEventListener("resize", resize);
     resize();

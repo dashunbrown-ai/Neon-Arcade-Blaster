@@ -27,6 +27,13 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 .bp2{top:12px;right:12px;border:1px solid rgba(255,0,255,.4);color:var(--magenta);text-shadow:0 0 6px var(--magenta);}
 #arenaLevel{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:9px;color:rgba(255,255,255,.75);text-shadow:0 0 6px #fff;}
 #pauseBtn{position:absolute;top:54px;right:12px;width:40px;height:40px;border:2px solid var(--cyan);background:rgba(0,0,0,.55);color:var(--cyan);display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;z-index:6;font-size:16px;box-shadow:0 0 12px rgba(0,255,255,.5);pointer-events:auto;touch-action:manipulation;}
+#musicBtn{position:absolute;top:54px;right:60px;width:40px;height:40px;border:2px solid var(--magenta);background:rgba(0,0,0,.55);color:var(--magenta);display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;z-index:6;font-size:18px;box-shadow:0 0 12px rgba(255,0,255,.5);pointer-events:auto;touch-action:manipulation;user-select:none;}
+#musicBtn.off{opacity:.45;border-color:#555;color:#888;box-shadow:none;}
+.ship-card{padding:8px 6px!important;gap:3px!important;}
+.ship-card .sn{font-size:8px!important;}
+.ship-card .ss{font-size:6px!important;}
+.ship-card .sc{font-size:8px!important;margin:2px 0!important;}
+.ship-card .sb{padding:5px 8px!important;font-size:7px!important;}
 .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(15,0,40,.92),rgba(0,0,0,.96));z-index:10;text-align:center;padding:20px;backdrop-filter:blur(6px);overflow-y:auto;}
 .hidden{display:none!important;}
 .neon-title{font-size:clamp(26px,9vw,70px);line-height:1.05;margin:0 0 12px;color:#fff;text-shadow:0 0 8px #0ff,0 0 18px #0ff,0 0 36px var(--magenta),0 0 70px var(--magenta);animation:pulse 2s ease-in-out infinite alternate;}
@@ -75,6 +82,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <div id="arenaLevel">LVL 1</div>
 </div>
 <div id="pauseBtn">&#9208;</div>
+<div id="musicBtn">&#9834;</div>
 <div id="start" class="overlay">
   <h1 class="neon-title">NEON<br>ARCADE<br>BLASTER</h1>
   <div class="high">HIGH <span id="hiStart">0</span> &nbsp;|&nbsp; <span class="cred">CREDITS <span id="crStart">0</span></span></div>
@@ -144,6 +152,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var state='start', gameMode='solo';
   var highScore=parseInt(localStorage.getItem('neonArcadeHigh')||'0');
   var credits=parseInt(localStorage.getItem('neonCredits')||'0');
+  var musicOn=localStorage.getItem('neonMusic')!=='off';
+  var savedAuto=localStorage.getItem('neonAuto')==='on';
+  var musicTimeoutId=null;
   var ownedShips=JSON.parse(localStorage.getItem('neonOwnedShips')||'["viper"]');
   var currentShipId=localStorage.getItem('neonCurrentShip')||'viper';
   if(ownedShips.indexOf(currentShipId)<0) currentShipId='viper';
@@ -167,9 +178,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
         var owned=ownedShips.indexOf(ship.id)>=0, selected=currentShipId===ship.id;
         var card=document.createElement('div');
         card.className='ship-card'+(selected?' selected':'');
-        var cv=document.createElement('canvas'); cv.width=60;cv.height=60;
-        var cc=cv.getContext('2d'); cc.translate(30,32); cc.shadowBlur=14;cc.shadowColor=ship.color;
-        drawShipShape(cc,44,50,ship.color,ship.shape);
+        var cv=document.createElement('canvas'); cv.width=44;cv.height=44;
+        var cc=cv.getContext('2d'); cc.translate(22,24); cc.shadowBlur=10;cc.shadowColor=ship.color;
+        drawShipShape(cc,30,36,ship.color,ship.shape);
         var name=document.createElement('div'); name.className='sn'; name.textContent=ship.name;
         var stats=document.createElement('div'); stats.className='ss';
         stats.innerHTML='SPD '+ship.speed+'<br>RATE '+Math.round(100/ship.cdMul)+'%';
@@ -213,6 +224,34 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+(dur||.08)+.02);
     }catch(e){}
   }
+  function vibrate(ms){
+    try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){}
+    try{ if(window.ReactNativeWebView&&window.ReactNativeWebView.postMessage) window.ReactNativeWebView.postMessage(JSON.stringify({type:'vibrate',ms:ms})); }catch(e){}
+  }
+  function playNote(when,freq,dur,type,vol){
+    if(!audioCtx) return;
+    try{
+      var o=audioCtx.createOscillator(),g=audioCtx.createGain();
+      o.type=type;o.frequency.setValueAtTime(freq,when);
+      g.gain.setValueAtTime(0,when);
+      g.gain.linearRampToValueAtTime(vol,when+.005);
+      g.gain.exponentialRampToValueAtTime(.0001,when+dur);
+      o.connect(g).connect(audioCtx.destination);o.start(when);o.stop(when+dur+.05);
+    }catch(e){}
+  }
+  var BASS=[55,55,73.42,65.41,49,49,73.42,82.41];
+  var ARP=[220,277.18,329.63,440,329.63,277.18,220,329.63];
+  function scheduleMusic(){
+    if(!musicOn||!audioCtx){ musicTimeoutId=null; return; }
+    var beat=.22, t=audioCtx.currentTime;
+    for(var i=0;i<8;i++) playNote(t+i*beat,BASS[i%BASS.length],beat*.85,'sawtooth',.05);
+    for(var i=0;i<16;i++) playNote(t+i*(beat/2),ARP[i%ARP.length],.10,'square',.025);
+    musicTimeoutId=setTimeout(scheduleMusic,8*beat*1000-50);
+  }
+  function startMusic(){ if(!audioCtx||musicTimeoutId!==null) return; scheduleMusic(); }
+  function stopMusic(){ if(musicTimeoutId!==null){ clearTimeout(musicTimeoutId); musicTimeoutId=null; } }
+  function updateMusicBtn(){ var b=$('musicBtn'); if(b){ if(musicOn){ b.classList.remove('off'); b.innerHTML='&#9834;'; } else { b.classList.add('off'); b.innerHTML='&#9834;&#824;'; } } }
+  function toggleMusic(){ initAudio(); musicOn=!musicOn; localStorage.setItem('neonMusic',musicOn?'on':'off'); if(musicOn) startMusic(); else stopMusic(); updateMusicBtn(); }
   function playLaser(){ beep(900,320,.07,'square',.13); }
   function playHit(){ beep(220,null,.04,'sawtooth',.06); }
   function playPower(){ beep(600,null,.07); setTimeout(function(){beep(800,null,.07);},70); setTimeout(function(){beep(1100,null,.09,'triangle');},140); }
@@ -255,7 +294,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     p1=mkPlayer(W/2,H-ph-30,pw,ph,ship.color,-1,currentShipId); p2=null;
     bullets=[];enemies=[];particles=[];powerups=[];
     level=1;kills=0;enemyTimer=0;shake=0;
-    autoFire=($('autoStart')||{checked:false}).checked;
+    autoFire=savedAuto;
+    var aH=$('autofire'), aS=$('autoStart');
+    if(aH) aH.checked=autoFire; if(aS) aS.checked=autoFire;
     showHUD('solo'); updateSoloHUD();
     powerBar.style.display='none';
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
@@ -297,7 +338,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 
   function shootPlayer(p,owner){
     if(p.cd>0) return;
-    playLaser(); p.cd=(p.rapid>0?.10:.20)*(p.cdMul||1);
+    playLaser(); vibrate(8); p.cd=(p.rapid>0?.10:.20)*(p.cdMul||1);
     var cx=p.x+p.w/2, vy=p.facing*950, fy=p.facing===-1?p.y:p.y+p.h;
     if(p.triple>0){
       bullets.push({x:cx-14,y:fy,vx:0,vy:vy,w:4,h:16,owner:owner});
@@ -325,8 +366,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   }
   function hitPlayer(p,who){
     if(p.inv>0) return false;
-    if(p.shield>0){ p.shield=0; shake=Math.max(shake,8); explode(p.x+p.w/2,p.y+p.h/2,p.color,10); return false; }
-    p.lives--; p.inv=2.0; shake=Math.max(shake,18); playExplode(); explode(p.x+p.w/2,p.y+p.h/2,who==='p1'?'#00ffff':'#ff00ff',28); return true;
+    if(p.shield>0){ p.shield=0; shake=Math.max(shake,8); explode(p.x+p.w/2,p.y+p.h/2,p.color,10); vibrate(40); return false; }
+    p.lives--; p.inv=2.0; shake=Math.max(shake,18); playExplode(); vibrate([60,30,80]); explode(p.x+p.w/2,p.y+p.h/2,who==='p1'?'#00ffff':'#ff00ff',28); return true;
   }
   function updatePowerBar(p){
     var active=null;
@@ -555,7 +596,16 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   $('menuBtn').addEventListener('click',returnToMenu);
   $('pauseBtn').addEventListener('click',togglePause);
   $('paused').addEventListener('click',togglePause);
-  ($('autofire')||{addEventListener:function(){}}).addEventListener('change',function(e){ autoFire=e.target.checked; });
+  $('musicBtn').addEventListener('click',toggleMusic);
+  function syncAuto(v){ autoFire=v; savedAuto=v; localStorage.setItem('neonAuto',v?'on':'off');
+    var a1=$('autofire'), a2=$('autoStart'); if(a1) a1.checked=v; if(a2) a2.checked=v; }
+  ($('autofire')||{addEventListener:function(){}}).addEventListener('change',function(e){ syncAuto(e.target.checked); });
+  ($('autoStart')||{addEventListener:function(){}}).addEventListener('change',function(e){ syncAuto(e.target.checked); });
+  (function(){ var a1=$('autofire'), a2=$('autoStart'); if(a1) a1.checked=savedAuto; if(a2) a2.checked=savedAuto; })();
+  updateMusicBtn();
+  var firstInteract=function(){ initAudio(); if(musicOn) startMusic(); document.removeEventListener('pointerdown',firstInteract); document.removeEventListener('keydown',firstInteract); };
+  document.addEventListener('pointerdown',firstInteract);
+  document.addEventListener('keydown',firstInteract);
 
   function loop(t){
     afId=requestAnimationFrame(loop);
