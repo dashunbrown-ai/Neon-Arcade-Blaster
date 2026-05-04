@@ -27,12 +27,12 @@ function App() {
 
       <div id="battleHUD" style={{ display: "none" }}>
         <div className="battle-panel battle-p1">
-          <div>P1 ◀ WASD</div>
+          <div className="bp-role">P1 ◀ WASD</div>
           <div id="p1Score">000000</div>
           <div id="p1Lives">♥♥♥</div>
         </div>
         <div className="battle-panel battle-p2">
-          <div>ARROWS ▶ P2</div>
+          <div className="bp-role">ARROWS ▶ P2</div>
           <div id="p2Score">000000</div>
           <div id="p2Lives">♥♥♥</div>
         </div>

@@ -83,8 +83,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <div id="powerBar"><div id="powerFill"></div><div id="powerText"></div></div>
 </div>
 <div id="battleHUD">
-  <div class="bp bp1"><div>P1 &#9664; WASD</div><div id="p1Score">000000</div><div id="p1Lives">&#9829;&#9829;&#9829;</div></div>
-  <div class="bp bp2"><div>ARROWS &#9654; P2</div><div id="p2Score">000000</div><div id="p2Lives">&#9829;&#9829;&#9829;</div></div>
+  <div class="bp bp1"><div class="bp-role" id="bp1Role">P1 &#9664; WASD</div><div id="p1Score">000000</div><div id="p1Lives">&#9829;&#9829;&#9829;</div></div>
+  <div class="bp bp2"><div class="bp-role" id="bp2Role">ARROWS &#9654; P2</div><div id="p2Score">000000</div><div id="p2Lives">&#9829;&#9829;&#9829;</div></div>
   <div id="arenaLevel">LVL 1</div>
 </div>
 <div id="pauseBtn">&#9208;</div>
@@ -337,6 +337,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     p2=mkPlayer(W/2,ph+30,pw,ph,'#ff00ff',1,currentShipId);
     bullets=[];enemies=[];particles=[];powerups=[];
     level=1;kills=0;enemyTimer=0;shake=0;
+    var r1=$('bp1Role'), r2=$('bp2Role');
+    if(r1) r1.textContent='P1 \u25C0 WASD';
+    if(r2) r2.textContent='ARROWS \u25B6 P2';
     showHUD('battle'); updateBattleHUD();
     powerBar.style.display='none';
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
@@ -693,6 +696,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     bullets=[];enemies=[];particles=[];powerups=[];
     level=1;kills=0;enemyTimer=0;shake=0;
     netRemoteInput={x:.5,shoot:false}; netLocalInput={x:.5,shoot:false};
+    var r1=$('bp1Role'), r2=$('bp2Role');
+    if(r1) r1.textContent=onlineRole==='host'?'YOU (P1)':'OPPONENT';
+    if(r2) r2.textContent=onlineRole==='client'?'YOU (P2)':'OPPONENT';
     showHUD('battle'); updateBattleHUD();
     state='playing';
   }

@@ -410,6 +410,11 @@ export default function NeonArcadeGame() {
       level = 1; kills = 0; enemyTimer = 0; shake = 0;
       showHUD("battle"); updateBattleHUD();
       powerBar.style.display = "none";
+      // Reset HUD role labels in case they were overridden by a previous online match
+      const bp1 = document.querySelector(".battle-p1 .bp-role") as HTMLElement | null;
+      const bp2 = document.querySelector(".battle-p2 .bp-role") as HTMLElement | null;
+      if (bp1) bp1.textContent = "P1 \u25C0 WASD";
+      if (bp2) bp2.textContent = "ARROWS \u25B6 P2";
       state = "playing";
       startOverlay.classList.add("hidden");
       gameoverOverlay.classList.add("hidden");
@@ -458,8 +463,15 @@ export default function NeonArcadeGame() {
       p2 = makePlayer(W / 2, ph + 30, pw, ph, "#ff00ff", 1, currentShipId);
       bullets = []; enemies = []; particles = []; powerups = [];
       level = 1; kills = 0; enemyTimer = 0; shake = 0;
+      netRemoteInput = { x: 0.5, shoot: false };
+      netLocalInput = { x: 0.5, shoot: false };
       showHUD("battle"); updateBattleHUD();
       powerBar.style.display = "none";
+      // Update battle HUD labels so each side knows which ship is theirs
+      const bp1Label = document.querySelector(".battle-p1 .bp-role") as HTMLElement | null;
+      const bp2Label = document.querySelector(".battle-p2 .bp-role") as HTMLElement | null;
+      if (bp1Label) bp1Label.textContent = onlineRole === "host" ? "YOU (P1)" : "OPPONENT";
+      if (bp2Label) bp2Label.textContent = onlineRole === "client" ? "YOU (P2)" : "OPPONENT";
       state = "playing";
       startOverlay.classList.add("hidden");
       gameoverOverlay.classList.add("hidden");
@@ -1119,7 +1131,19 @@ export default function NeonArcadeGame() {
     battleStartBtn?.addEventListener("click", startBattle);
     hangarBtn?.addEventListener("click", openHangar);
     hangarBackBtn?.addEventListener("click", closeHangar);
-    restartBtn?.addEventListener("click", () => { gameMode === "solo" ? startSolo() : startBattle(); });
+    restartBtn?.addEventListener("click", () => {
+      if (onlineRole !== "none") {
+        // Tear down the online session and bounce back to the online menu so
+        // players can host/join a fresh room instead of falling into local 2P.
+        teardownWS();
+        gameoverOverlay.classList.add("hidden");
+        startOverlay.classList.remove("hidden");
+        document.getElementById("onlineOv")?.classList.remove("hidden");
+        setOnlineStatus("");
+        return;
+      }
+      gameMode === "solo" ? startSolo() : startBattle();
+    });
     menuBtn?.addEventListener("click", returnToMenu);
     $("pauseBtn")?.addEventListener("click", togglePause);
     $("paused")?.addEventListener("click", togglePause);
@@ -1143,10 +1167,16 @@ export default function NeonArcadeGame() {
       netLocalInput.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
       netLocalInput.shoot = true;
     });
-    // Auto-fire enabled for online client (constant shoot pressed)
+    // Online client: also drive netLocalInput.x with keyboard arrows so
+    // joiners aren't forced to use the mouse.
+    const clientKeyDx = 0.012;
     const onlineAutoFireInterval = window.setInterval(() => {
-      if (onlineRole === "client" && state === "playing") netLocalInput.shoot = true;
-    }, 100);
+      if (onlineRole === "client" && state === "playing") {
+        netLocalInput.shoot = true;
+        if (keys["ArrowLeft"] || keys["KeyA"]) netLocalInput.x = Math.max(0, netLocalInput.x - clientKeyDx);
+        if (keys["ArrowRight"] || keys["KeyD"]) netLocalInput.x = Math.min(1, netLocalInput.x + clientKeyDx);
+      }
+    }, 16);
     function syncAuto(v: boolean) {
       autoFire = v; savedAuto = v; localStorage.setItem("neonAuto", v ? "on" : "off");
       const a1 = document.getElementById("autofire") as HTMLInputElement | null;

@@ -40,3 +40,9 @@ Online multiplayer uses a WebSocket relay in `artifacts/api-server` at `/api/ws`
 LocalStorage keys: `neonArcadeHigh`, `neonCredits`, `neonOwnedShips`, `neonCurrentShip`, `neonMusic` ('on'/'off'), `neonAuto` ('on'/'off').
 
 Mobile uses `Vibration` and a postMessage bridge from the WebView for haptics.
+
+### Online multiplayer notes (May 2026 update)
+
+- Mobile WebSocket URL prioritizes `EXPO_PUBLIC_DOMAIN` over `window.location.host` because the mobile artifact's preview is served from the expo dev domain, which doesn't proxy `/api`.
+- Web client lets joiners use either mouse/touch or arrow keys (WASD too) for movement.
+- Battle HUD shows "YOU (P1)" or "YOU (P2)" / "OPPONENT" labels in online mode so each player knows which ship they control.

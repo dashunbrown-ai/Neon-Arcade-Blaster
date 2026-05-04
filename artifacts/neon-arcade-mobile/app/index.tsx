@@ -6,12 +6,15 @@ import WebView, { type WebViewMessageEvent } from "react-native-webview";
 import { GAME_HTML } from "@/constants/gameHtml";
 
 function getWsUrl(): string {
+  // Prefer the Replit dev domain (where /api routes to the api-server). On the
+  // mobile web preview, window.location.host points at the expo dev domain
+  // which does NOT proxy /api, so EXPO_PUBLIC_DOMAIN must take priority.
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  if (domain) return `wss://${domain}/api/ws`;
   if (Platform.OS === "web" && typeof window !== "undefined" && window.location) {
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     return `${proto}//${window.location.host}/api/ws`;
   }
-  const domain = process.env.EXPO_PUBLIC_DOMAIN;
-  if (domain) return `wss://${domain}/api/ws`;
   return "";
 }
 
