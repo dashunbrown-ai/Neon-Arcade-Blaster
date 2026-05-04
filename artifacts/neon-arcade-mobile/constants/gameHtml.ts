@@ -61,6 +61,12 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 .ship-card .sb:disabled{opacity:.45;cursor:not-allowed;}
 .ship-card .sb.eq{border-color:#00ff88;color:#00ff88;text-shadow:0 0 4px #00ff88;}
 .ship-card .sb.no{border-color:#ff5555;color:#ff5555;}
+.online-box{background:rgba(0,0,0,.55);border:2px solid rgba(0,255,136,.5);border-radius:10px;padding:14px;margin:12px 0;width:min(360px,92vw);font-size:9px;line-height:1.8;color:#aef;}
+.online-box input{width:100%;padding:10px;background:rgba(0,0,0,.6);border:2px solid #00ff88;color:#00ff88;font-family:'Press Start 2P',monospace;font-size:14px;text-align:center;letter-spacing:6px;border-radius:6px;text-transform:uppercase;margin-top:8px;}
+.online-row{display:flex;gap:8px;margin-top:10px;}
+.online-row .nbtn{flex:1;padding:10px 8px;font-size:9px;}
+.code-display{font-size:24px;color:#00ff88;text-shadow:0 0 12px #00ff88;letter-spacing:8px;text-align:center;padding:10px;}
+.nbtn-o{border-color:#00ff88;box-shadow:0 0 16px #00ff88,inset 0 0 16px rgba(0,255,136,.12);text-shadow:0 0 8px #00ff88;color:#00ff88;}
 </style>
 </head>
 <body>
@@ -89,6 +95,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <div class="mode-sel">
     <button id="soloBtn" class="nbtn">&#9654; SOLO MISSION</button>
     <button id="battleBtn" class="nbtn nbtn-m">&#9876; 2P BATTLE ARENA</button>
+    <button id="onlineBtn" class="nbtn nbtn-o">&#127760; ONLINE BATTLE</button>
     <button id="hangarBtn" class="nbtn nbtn-g">&#128760; SHIP HANGAR</button>
   </div>
   <div class="bhint">
@@ -104,6 +111,24 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <div id="shipsGrid" class="ships-grid"></div>
   <button id="hangarBackBtn" class="nbtn" style="margin-top:14px">&#9664; BACK</button>
 </div>
+<div id="onlineOv" class="overlay hidden">
+  <h1 class="neon-title" style="font-size:clamp(22px,7vw,42px);color:#00ff88;text-shadow:0 0 8px #00ff88,0 0 22px #00ff88;">ONLINE<br>BATTLE</h1>
+  <div id="onlineRoomBox" class="online-box hidden">
+    <div>YOUR ROOM CODE:</div>
+    <div id="onlineRoomCode" class="code-display">----</div>
+    <div style="font-size:8px;color:#8ff;text-align:center;">SHARE THIS CODE WITH A FRIEND</div>
+  </div>
+  <div id="onlineMain">
+    <button id="onlineHostBtn" class="nbtn nbtn-o">&#127968; HOST GAME</button>
+    <div class="online-box">
+      <div>JOIN A FRIEND'S GAME:</div>
+      <input id="onlineCodeInput" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" />
+      <div class="online-row"><button id="onlineJoinBtn" class="nbtn nbtn-o">JOIN</button></div>
+    </div>
+  </div>
+  <div id="onlineStatus" style="font-size:9px;color:#8ff;margin:10px 0;min-height:14px;"></div>
+  <button id="onlineBackBtn" class="nbtn" style="margin-top:8px">&#9664; BACK</button>
+</div>
 <div id="paused" class="overlay hidden"><h1>PAUSED</h1><p>Tap to Resume</p></div>
 <div id="gameover" class="overlay hidden">
   <h1>GAME OVER</h1>
@@ -116,6 +141,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 </div>
 <script>
 (function(){
+  var WS_URL='__WS_URL__';
   var SHIPS=[
     {id:'viper',name:'VIPER X-1',cost:0,speed:480,cdMul:1.00,shape:'arrow',color:'#00ffff'},
     {id:'falcon',name:'FALCON Z',cost:250,speed:540,cdMul:0.80,shape:'wing',color:'#ff66cc'},
@@ -150,6 +176,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 
   var W=0,H=0,dpr=1,lastTime=0,afId=0;
   var state='start', gameMode='solo';
+  var onlineRole=null, ws=null, lastStateSent=0, lastInputSent=0;
+  var netRemoteInput={x:.5,shoot:false}, netLocalInput={x:.5,shoot:false};
+  var onlineOv=null, onlineRoomBox=null, onlineRoomCode=null, onlineStatus=null, onlineMain=null, onlineCodeInput=null;
   var highScore=parseInt(localStorage.getItem('neonArcadeHigh')||'0');
   var credits=parseInt(localStorage.getItem('neonCredits')||'0');
   var musicOn=localStorage.getItem('neonMusic')!=='off';
@@ -319,9 +348,12 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function returnToMenu(){
     state='start'; gameoverOv.classList.add('hidden'); pausedOv.classList.add('hidden');
     startOv.classList.remove('hidden'); soloHUD.style.display=''; battleHUD.style.display='none'; updateCreditsUI();
+    teardownWS();
   }
   function endGame(winner){
+    if(state==='gameover') return;
     state='gameover';
+    if(onlineRole==='host' && ws && ws.readyState===1){ try{ ws.send(JSON.stringify({t:'evt',k:'gameover',w:winner||null})); }catch(e){} }
     var totalScore=(p1?p1.score:0)+(gameMode==='battle'&&p2?p2.score:0);
     var earned=Math.floor(totalScore/10);
     credits+=earned; saveProgress(); crEarned.textContent=String(earned);
@@ -380,7 +412,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function update(dt){
     if(state!=='playing') return;
     dt=Math.min(dt,.033);
+    if(onlineRole==='client'){ sendClientInput(); return; }
     if(gameMode==='solo') updateSolo(dt); else updateBattle(dt);
+    if(onlineRole==='host') sendHostState();
     if(shake>0) shake*=.88;
   }
   function updateSolo(dt){
@@ -421,9 +455,15 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(!p1||!p2) return;
     gridOffset=(gridOffset+dt*20)%40;
     movePlayer(p1,keys['KeyA'],keys['KeyD'],touchP1,dt);
-    movePlayer(p2,keys['ArrowLeft'],keys['ArrowRight'],touchP2,dt);
+    if(onlineRole==='host'){
+      var fauxTouch={active:true,x:netRemoteInput.x*W};
+      movePlayer(p2,false,false,fauxTouch,dt);
+      if(netRemoteInput.shoot&&p2.cd<=0){ shootPlayer(p2,'p2'); }
+    } else {
+      movePlayer(p2,keys['ArrowLeft'],keys['ArrowRight'],touchP2,dt);
+      if((keys['Enter']||keys['ShiftRight']||keys['ShiftLeft']||p2.justShot)&&p2.cd<=0){ shootPlayer(p2,'p2'); p2.justShot=false; }
+    }
     if((keys['Space']||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
-    if((keys['Enter']||keys['ShiftRight']||keys['ShiftLeft']||p2.justShot)&&p2.cd<=0){ shootPlayer(p2,'p2'); p2.justShot=false; }
     for(var i=bullets.length-1;i>=0;i--){ var b=bullets[i]; b.x+=b.vx*dt;b.y+=b.vy*dt; if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20) bullets.splice(i,1); }
     enemyTimer-=dt;
     if(enemyTimer<=0){ enemyTimer=Math.max(.4,1.5-level*.09); spawnBattleEnemy(); if(level>2&&Math.random()<.3) spawnBattleEnemy(); }
@@ -592,8 +632,110 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   $('battleBtn').addEventListener('click',startBattle);
   $('hangarBtn').addEventListener('click',openHangar);
   $('hangarBackBtn').addEventListener('click',closeHangar);
-  $('restartBtn').addEventListener('click',function(){ if(gameMode==='solo') startSolo(); else startBattle(); });
+  $('restartBtn').addEventListener('click',function(){
+    if(onlineRole){ teardownWS(); returnToMenu(); openOnline(); return; }
+    if(gameMode==='solo') startSolo(); else startBattle();
+  });
   $('menuBtn').addEventListener('click',returnToMenu);
+  onlineOv=$('onlineOv'); onlineRoomBox=$('onlineRoomBox'); onlineRoomCode=$('onlineRoomCode');
+  onlineStatus=$('onlineStatus'); onlineMain=$('onlineMain'); onlineCodeInput=$('onlineCodeInput');
+  $('onlineBtn').addEventListener('click',openOnline);
+  $('onlineBackBtn').addEventListener('click',function(){ teardownWS(); closeOnline(); });
+  $('onlineHostBtn').addEventListener('click',hostGame);
+  $('onlineJoinBtn').addEventListener('click',joinGame);
+
+  function openOnline(){
+    initAudio();
+    onlineStatus.textContent=''; onlineRoomBox.classList.add('hidden'); onlineMain.style.display='';
+    onlineCodeInput.value='';
+    startOv.classList.add('hidden'); onlineOv.classList.remove('hidden');
+  }
+  function closeOnline(){ onlineOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
+  function teardownWS(){
+    if(ws){ try{ ws.onmessage=null;ws.onclose=null;ws.onerror=null;ws.close(); }catch(e){} ws=null; }
+    onlineRole=null;
+  }
+  function ensureWS(cb){
+    if(ws&&ws.readyState===1){ cb(); return; }
+    teardownWS();
+    try{ ws=new WebSocket(WS_URL); }catch(e){ onlineStatus.textContent='WebSocket error'; return; }
+    ws.onopen=function(){ cb(); };
+    ws.onmessage=onWSMessage;
+    ws.onerror=function(){ onlineStatus.textContent='Connection error'; };
+    ws.onclose=function(){ if(state==='playing'&&onlineRole){ onlineStatus.textContent='Opponent disconnected'; endGame(onlineRole==='host'?'p1':'p2'); } };
+  }
+  function hostGame(){
+    onlineRole='host'; onlineStatus.textContent='Connecting...';
+    ensureWS(function(){ ws.send(JSON.stringify({t:'create'})); onlineStatus.textContent='Creating room...'; });
+  }
+  function joinGame(){
+    var code=(onlineCodeInput.value||'').toUpperCase().trim();
+    if(code.length!==4){ onlineStatus.textContent='Code must be 4 characters'; return; }
+    onlineRole='client'; onlineStatus.textContent='Connecting...';
+    ensureWS(function(){ ws.send(JSON.stringify({t:'join',code:code})); onlineStatus.textContent='Joining '+code+'...'; });
+  }
+  function onWSMessage(ev){
+    var msg; try{ msg=JSON.parse(ev.data); }catch(e){ return; }
+    if(msg.t==='created'){ onlineRoomCode.textContent=msg.code; onlineRoomBox.classList.remove('hidden'); onlineMain.style.display='none'; onlineStatus.textContent='Waiting for opponent...'; }
+    else if(msg.t==='opponent'&&msg.joined){ onlineStatus.textContent='Opponent joined!'; startOnlineBattle(); }
+    else if(msg.t==='joined'){ onlineStatus.textContent='Joined! Starting...'; startOnlineBattle(); }
+    else if(msg.t==='err'){ onlineStatus.textContent=msg.m||'Error'; teardownWS(); }
+    else if(msg.t==='state'&&onlineRole==='client'){ applyNetState(msg); }
+    else if(msg.t==='input'&&onlineRole==='host'){ if(typeof msg.x==='number') netRemoteInput.x=msg.x; netRemoteInput.shoot=!!msg.s; }
+    else if(msg.t==='evt'&&msg.k==='gameover'&&onlineRole==='client'){ endGame(msg.w||null); }
+  }
+  function startOnlineBattle(){
+    onlineOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
+    initAudio(); gameMode='battle';
+    var pw=Math.max(30,Math.min(54,W*.072)), ph=pw*1.25;
+    p1=mkPlayer(W/2,H-ph-30,pw,ph,'#00ffff',-1,currentShipId);
+    p2=mkPlayer(W/2,ph+30,pw,ph,'#ff00ff',1,currentShipId);
+    bullets=[];enemies=[];particles=[];powerups=[];
+    level=1;kills=0;enemyTimer=0;shake=0;
+    netRemoteInput={x:.5,shoot:false}; netLocalInput={x:.5,shoot:false};
+    showHUD('battle'); updateBattleHUD();
+    state='playing';
+  }
+  function sendHostState(){
+    if(!ws||ws.readyState!==1||!p1||!p2) return;
+    var now=Date.now(); if(now-lastStateSent<33) return; lastStateSent=now;
+    var b=[]; for(var i=0;i<bullets.length;i++){var bb=bullets[i];b.push([bb.x|0,bb.y|0,bb.vy|0,bb.owner==='p1'?1:2]);}
+    var e=[]; for(var i=0;i<enemies.length;i++){var ee=enemies[i];e.push([ee.type==='alien'?1:0,ee.x|0,ee.y|0,ee.w|0,ee.h|0,+(ee.rot.toFixed(2)),ee.hp,ee.poly?ee.poly.length:0]);}
+    var pu=[]; for(var i=0;i<powerups.length;i++){var pp=powerups[i];pu.push([pp.x|0,pp.y|0,pp.type==='rapid'?0:pp.type==='triple'?1:2,+(pp.t.toFixed(2))]);}
+    function pk(p){return{x:p.x|0,y:p.y|0,l:p.lives,s:p.score,sh:+(p.shield.toFixed(2)),tr:+(p.triple.toFixed(2)),r:+(p.rapid.toFixed(2)),i:+(p.inv.toFixed(2))};}
+    try{ ws.send(JSON.stringify({t:'state',p1:pk(p1),p2:pk(p2),b:b,e:e,pu:pu,lv:level,sk:shake|0})); }catch(err){}
+  }
+  function sendClientInput(){
+    if(!ws||ws.readyState!==1) return;
+    var now=Date.now(); if(now-lastInputSent<40) return; lastInputSent=now;
+    try{ ws.send(JSON.stringify({t:'input',x:netLocalInput.x,s:!!netLocalInput.shoot})); }catch(err){}
+  }
+  function applyNetState(msg){
+    if(!p1||!p2) return;
+    function ap(p,d){ p.x=d.x;p.y=d.y;p.lives=d.l;p.score=d.s;p.shield=d.sh;p.triple=d.tr;p.rapid=d.r;p.inv=d.i; }
+    ap(p1,msg.p1); ap(p2,msg.p2);
+    bullets=[]; for(var i=0;i<msg.b.length;i++){var a=msg.b[i];bullets.push({x:a[0],y:a[1],vx:0,vy:a[2],w:4,h:18,owner:a[3]===1?'p1':'p2'});}
+    enemies=[]; for(var i=0;i<msg.e.length;i++){var a=msg.e[i];var poly=null;if(a[7]>0){poly=[];for(var k=0;k<a[7];k++)poly.push(1);}enemies.push({type:a[0]===1?'alien':'asteroid',x:a[1],y:a[2],w:a[3],h:a[4],rot:a[5],hp:a[6],poly:poly,vx:0,vy:0,phase:0,wob:0,rs:0,pts:0});}
+    powerups=[]; for(var i=0;i<msg.pu.length;i++){var a=msg.pu[i];powerups.push({x:a[0],y:a[1],vx:0,vy:0,w:28,h:28,type:a[2]===0?'rapid':a[2]===1?'triple':'shield',t:a[3]});}
+    level=msg.lv; shake=msg.sk;
+    updateBattleHUD();
+  }
+  // Online client touch input
+  canvas.addEventListener('touchstart',function(e){
+    if(onlineRole!=='client') return;
+    if(state!=='playing') return;
+    var t=e.changedTouches[0]; var p=cPos(t);
+    netLocalInput.x=Math.max(0,Math.min(1,p.x/W)); netLocalInput.shoot=true;
+  },{passive:true});
+  canvas.addEventListener('touchmove',function(e){
+    if(onlineRole!=='client') return;
+    if(state!=='playing') return;
+    var t=e.changedTouches[0]; var p=cPos(t);
+    netLocalInput.x=Math.max(0,Math.min(1,p.x/W));
+  },{passive:true});
+  // Auto-fire for online client
+  setInterval(function(){ if(onlineRole==='client'&&state==='playing') netLocalInput.shoot=true; },100);
+
   $('pauseBtn').addEventListener('click',togglePause);
   $('paused').addEventListener('click',togglePause);
   $('musicBtn').addEventListener('click',toggleMusic);

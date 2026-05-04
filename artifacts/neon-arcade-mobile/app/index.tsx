@@ -5,10 +5,24 @@ import WebView, { type WebViewMessageEvent } from "react-native-webview";
 
 import { GAME_HTML } from "@/constants/gameHtml";
 
+function getWsUrl(): string {
+  if (Platform.OS === "web" && typeof window !== "undefined" && window.location) {
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${proto}//${window.location.host}/api/ws`;
+  }
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  if (domain) return `wss://${domain}/api/ws`;
+  return "";
+}
+
+function buildHtml(): string {
+  return GAME_HTML.replace("__WS_URL__", getWsUrl());
+}
+
 function WebGame() {
   if (Platform.OS === "web") {
     const iframeRef = useRef<HTMLIFrameElement>(null);
-    const blob = new Blob([GAME_HTML], { type: "text/html" });
+    const blob = new Blob([buildHtml()], { type: "text/html" });
     const blobUrl = URL.createObjectURL(blob);
     return (
       <View style={styles.container}>
@@ -33,7 +47,7 @@ function WebGame() {
   return (
     <View style={styles.container}>
       <WebView
-        source={{ html: GAME_HTML }}
+        source={{ html: buildHtml() }}
         style={styles.webview}
         scrollEnabled={false}
         bounces={false}
