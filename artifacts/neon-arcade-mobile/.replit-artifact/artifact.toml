@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/mobile/"
+title = "Neon Arcade Blaster Mobile"
+version = "1.0.0"
+id = "artifacts/neon-arcade-mobile"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/mobile/" ]
+localPort = 24708
+
+[services.development]
+run = "pnpm --filter @workspace/neon-arcade-mobile run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/neon-arcade-mobile", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/neon-arcade-mobile", "run", "serve" ]
+
+[services.env]
+PORT = "24708"
+BASE_PATH = "/mobile/"

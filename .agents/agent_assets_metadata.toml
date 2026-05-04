@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "fClzNFYofEwxdH3LY80aN"
+uri = "file://artifacts/neon-arcade-mobile/assets/images/icon.png"
+type = "image"
+title = "neon arcade blaster icon"
