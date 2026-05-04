@@ -1,201 +1,113 @@
 import { useEffect, useRef } from "react";
 
+type GameMode = "solo" | "battle";
+type BulletOwner = "p1" | "p2";
+
+interface Player {
+  x: number; y: number; w: number; h: number;
+  speed: number; targetX: number;
+  cd: number; rapid: number; triple: number; shield: number; inv: number;
+  justShot: boolean;
+  score: number; lives: number;
+  color: string;
+  facing: -1 | 1;
+}
+interface Bullet { x: number; y: number; vx: number; vy: number; w: number; h: number; owner: BulletOwner; }
+interface Enemy { type: string; x: number; y: number; w: number; h: number; vx: number; vy: number; hp: number; rot: number; rs: number; phase: number; wob: number; pts: number; poly: number[] | null; }
+interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; sz: number; c: string; }
+interface Powerup { x: number; y: number; vx: number; vy: number; w: number; h: number; type: string; t: number; }
+interface Star { x: number; y: number; s: number; v: number; a: number; }
+
 export default function NeonArcadeGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
     const ctx = canvas.getContext("2d")!;
-    const scoreEl = document.getElementById("score")!;
-    const livesEl = document.getElementById("lives")!;
-    const levelEl = document.getElementById("level")!;
-    const autoFireEl = document.getElementById("autofire") as HTMLInputElement;
-    const powerBar = document.getElementById("powerBar")!;
-    const powerFill = document.getElementById("powerFill")!;
-    const powerText = document.getElementById("powerText")!;
-    const startOverlay = document.getElementById("start")!;
-    const pausedOverlay = document.getElementById("paused")!;
-    const gameoverOverlay = document.getElementById("gameover")!;
-    const startBtn = document.getElementById("startBtn")!;
-    const restartBtn = document.getElementById("restartBtn")!;
-    const highStart = document.getElementById("highScoreStart")!;
-    const finalScoreEl = document.getElementById("finalScore")!;
-    const finalHighEl = document.getElementById("finalHigh")!;
-    const autoStart = document.getElementById("autoStart") as HTMLInputElement;
-    const pauseBtn = document.getElementById("pauseBtn")!;
 
-    let dpr = Math.max(1, window.devicePixelRatio || 1);
-    let W = 0,
-      H = 0,
-      lastTime = 0,
-      state = "start";
-    let score = 0,
-      highScore = parseInt(localStorage.getItem("neonArcadeHigh") || "0"),
-      level = 1,
-      kills = 0,
-      lives = 3;
-    type Player = {
-      x: number; y: number; w: number; h: number; speed: number;
-      targetX: number; cd: number; rapid: number; triple: number;
-      shield: number; inv: number; justShot: boolean;
-    };
-    type Bullet = { x: number; y: number; vy: number; w: number; h: number };
-    type Enemy = {
-      type: string; x: number; y: number; w: number; h: number;
-      vy: number; hp: number; rot: number; rs: number; phase: number;
-      wob: number; pts: number; poly: number[] | null;
-    };
-    type Particle = {
-      x: number; y: number; vx: number; vy: number;
-      life: number; max: number; sz: number; c: string;
-    };
-    type Powerup = { x: number; y: number; vy: number; w: number; h: number; type: string; t: number };
-    type Star = { x: number; y: number; s: number; v: number; a: number };
+    const $ = (id: string) => document.getElementById(id)!;
+    const soloHUD = $("soloHUD");
+    const battleHUD = $("battleHUD");
+    const scoreEl = $("score");
+    const livesEl = $("lives");
+    const levelEl = $("level");
+    const p1ScoreEl = $("p1Score");
+    const p1LivesEl = $("p1Lives");
+    const p2ScoreEl = $("p2Score");
+    const p2LivesEl = $("p2Lives");
+    const arenaLevelEl = $("arenaLevel");
+    const autoFireEl = $("autofire") as HTMLInputElement;
+    const powerBar = $("powerBar");
+    const powerFill = $("powerFill") as HTMLElement;
+    const powerText = $("powerText");
+    const startOverlay = $("start");
+    const pausedOverlay = $("paused");
+    const gameoverOverlay = $("gameover");
+    const soloStartBtn = $("soloStartBtn");
+    const battleStartBtn = $("battleStartBtn");
+    const restartBtn = $("restartBtn");
+    const menuBtn = $("menuBtn");
+    const highStart = $("highScoreStart");
+    const finalScoreEl = $("finalScore");
+    const finalHighEl = $("finalHigh");
+    const winnerEl = $("winnerText");
 
-    let player: Player | null = null;
-    let bullets: Bullet[] = [],
-      enemies: Enemy[] = [],
-      particles: Particle[] = [],
-      powerups: Powerup[] = [],
-      stars: Star[] = [];
+    let W = 0, H = 0, dpr = 1, lastTime = 0, animFrameId = 0;
+    let state = "start";
+    let gameMode: GameMode = "solo";
+    let highScore = parseInt(localStorage.getItem("neonArcadeHigh") || "0");
+    let level = 1, kills = 0;
+    let p1: Player | null = null;
+    let p2: Player | null = null;
+    let bullets: Bullet[] = [];
+    let enemies: Enemy[] = [];
+    let particles: Particle[] = [];
+    let powerups: Powerup[] = [];
+    let stars: Star[] = [];
     const keys: Record<string, boolean> = {};
-    let autoFire = false,
-      shake = 0,
-      enemyTimer = 0,
-      gridOffset = 0;
-    let touchActive = false,
-      touchX = 0;
+    let autoFire = false;
+    let shake = 0, enemyTimer = 0, gridOffset = 0;
+    let touchP1 = { active: false, x: 0 };
+    let touchP2 = { active: false, x: 0 };
     let audioCtx: AudioContext | null = null;
-    let animFrameId = 0;
 
     function resize() {
-      W = window.innerWidth;
-      H = window.innerHeight;
+      W = window.innerWidth; H = window.innerHeight;
       dpr = Math.max(1, window.devicePixelRatio || 1);
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
-      canvas.style.width = W + "px";
-      canvas.style.height = H + "px";
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.scale(dpr, dpr);
+      canvas.width = W * dpr; canvas.height = H * dpr;
+      canvas.style.width = W + "px"; canvas.style.height = H + "px";
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.scale(dpr, dpr);
       initStars();
-      if (player) {
-        player.y = H - player.h - 30;
-      }
+      if (p1) p1.y = H - p1.h - 30;
+      if (p2) p2.y = p2.h + 30;
     }
 
     function initStars() {
       stars = [];
-      for (let i = 0; i < 220; i++) {
-        stars.push({
-          x: Math.random() * W,
-          y: Math.random() * H,
-          s: Math.random() * 2 + 0.5,
-          v: Math.random() * 30 + 20,
-          a: Math.random() * 0.5 + 0.4,
-        });
-      }
-    }
-
-    function resetGame() {
-      score = 0;
-      level = 1;
-      kills = 0;
-      lives = 3;
-      enemyTimer = 0;
-      shake = 0;
-      bullets = [];
-      enemies = [];
-      particles = [];
-      powerups = [];
-      const pw = Math.max(36, Math.min(64, W * 0.08));
-      const ph = pw * 1.25;
-      player = {
-        x: W / 2 - pw / 2,
-        y: H - ph - 30,
-        w: pw,
-        h: ph,
-        speed: 520,
-        targetX: W / 2 - pw / 2,
-        cd: 0,
-        rapid: 0,
-        triple: 0,
-        shield: 0,
-        inv: 0,
-        justShot: false,
-      };
-      updateHUD();
-      powerBar.style.display = "none";
-    }
-
-    function startGame() {
-      autoFire = autoStart.checked || autoFireEl.checked;
-      autoFireEl.checked = autoFire;
-      resetGame();
-      state = "playing";
-      startOverlay.classList.add("hidden");
-      gameoverOverlay.classList.add("hidden");
-      pausedOverlay.classList.add("hidden");
-      initAudio();
-    }
-
-    function gameOver() {
-      state = "gameover";
-      if (score > highScore) {
-        highScore = score;
-        localStorage.setItem("neonArcadeHigh", String(highScore));
-      }
-      finalScoreEl.textContent = String(score);
-      finalHighEl.textContent = String(highScore);
-      highStart.textContent = String(highScore);
-      gameoverOverlay.classList.remove("hidden");
-      playGameOver();
-    }
-
-    function togglePause() {
-      if (state === "playing") {
-        state = "paused";
-        pausedOverlay.classList.remove("hidden");
-      } else if (state === "paused") {
-        state = "playing";
-        pausedOverlay.classList.add("hidden");
-      }
-    }
-
-    function updateHUD() {
-      scoreEl.textContent = String(score).padStart(6, "0");
-      levelEl.textContent = "LVL " + level;
-      livesEl.innerHTML =
-        "♥".repeat(lives) +
-        '<span style="opacity:.22">' +
-        "♥".repeat(Math.max(0, 3 - lives)) +
-        "</span>";
-      highStart.textContent = String(highScore);
+      for (let i = 0; i < 200; i++)
+        stars.push({ x: rand(0, W), y: rand(0, H), s: rand(0.5, 2.5), v: rand(15, 45), a: rand(0.4, 0.9) });
     }
 
     function initAudio() {
       if (audioCtx) return;
-      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      try { audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)(); } catch (e) {}
     }
 
     function beep({ freq = 440, freq2 = null as number | null, dur = 0.08, type = "square" as OscillatorType, vol = 0.12 }) {
       if (!audioCtx) return;
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
-      if (freq2) o.frequency.exponentialRampToValueAtTime(freq2, audioCtx.currentTime + dur);
-      g.gain.setValueAtTime(vol, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-      o.connect(g).connect(audioCtx.destination);
-      o.start();
-      o.stop(audioCtx.currentTime + dur + 0.02);
+      try {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (freq2) o.frequency.exponentialRampToValueAtTime(freq2, audioCtx.currentTime + dur);
+        g.gain.setValueAtTime(vol, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur + 0.02);
+      } catch (e) {}
     }
 
-    function playLaser() { beep({ freq: 900, freq2: 320, dur: 0.07, type: "square", vol: 0.13 }); }
-    function playHit() { beep({ freq: 220, dur: 0.04, type: "sawtooth", vol: 0.06 }); }
+    const playLaser = () => beep({ freq: 900, freq2: 320, dur: 0.07, type: "square", vol: 0.13 });
+    const playHit = () => beep({ freq: 220, dur: 0.04, type: "sawtooth", vol: 0.06 });
     function playPower() {
       beep({ freq: 600, dur: 0.07 });
       setTimeout(() => beep({ freq: 800, dur: 0.07 }), 70);
@@ -203,171 +115,231 @@ export default function NeonArcadeGame() {
     }
     function playExplode() {
       if (!audioCtx) return;
-      const len = audioCtx.sampleRate * 0.28;
-      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
-      const src = audioCtx.createBufferSource();
-      src.buffer = buf;
-      const f = audioCtx.createBiquadFilter();
-      f.type = "lowpass";
-      f.frequency.value = 1200;
-      const g = audioCtx.createGain();
-      g.gain.setValueAtTime(0.5, audioCtx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
-      src.connect(f).connect(g).connect(audioCtx.destination);
-      src.start();
+      try {
+        const len = audioCtx.sampleRate * 0.28;
+        const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const f = audioCtx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 1200;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.5, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+        src.connect(f).connect(g).connect(audioCtx.destination); src.start();
+      } catch (e) {}
     }
-    function playGameOver() {
-      [520, 420, 320, 220].forEach((f, i) =>
-        setTimeout(() => beep({ freq: f, dur: 0.18, type: "sawtooth", vol: 0.14 }), i * 160)
-      );
-    }
+    function playGameOver() { [520, 420, 320, 220].forEach((f, i) => setTimeout(() => beep({ freq: f, dur: 0.18, type: "sawtooth", vol: 0.14 }), i * 160)); }
+    function playWin() { [400, 500, 650, 850, 1100].forEach((f, i) => setTimeout(() => beep({ freq: f, dur: 0.12, type: "triangle", vol: 0.14 }), i * 100)); }
 
-    function onKeyDown(e: KeyboardEvent) {
-      if (["ArrowLeft", "ArrowRight", "Space", "KeyA", "KeyD", "KeyP"].includes(e.code)) e.preventDefault();
-      keys[e.code] = true;
-      if (e.code === "KeyP") togglePause();
-      if (state !== "playing" && (e.code === "Space" || e.code === "Enter")) {
-        if (state === "start" || state === "gameover") startGame();
-        else if (state === "paused") togglePause();
-      }
+    function rand(a: number, b: number) { return a + Math.random() * (b - a); }
+    function circleHit(x1: number, y1: number, r1: number, x2: number, y2: number, r2: number) {
+      const dx = x1 - x2, dy = y1 - y2; return dx * dx + dy * dy < (r1 + r2) * (r1 + r2);
     }
-    function onKeyUp(e: KeyboardEvent) { keys[e.code] = false; }
-    function onAutoFire(e: Event) { autoFire = (e.target as HTMLInputElement).checked; }
-
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    autoFireEl.addEventListener("change", onAutoFire);
-    startBtn.addEventListener("click", startGame);
-    restartBtn.addEventListener("click", startGame);
-    pauseBtn.addEventListener("click", togglePause);
-    pausedOverlay.addEventListener("click", togglePause);
-
-    function canvasPos(t: Touch) {
-      const r = canvas.getBoundingClientRect();
-      return { x: (t.clientX - r.left) * (W / r.width), y: (t.clientY - r.top) * (H / r.height) };
-    }
-
-    function onTouchStart(e: TouchEvent) {
-      e.preventDefault();
-      initAudio();
-      const t = e.touches[0];
-      const p = canvasPos(t);
-      touchActive = true;
-      touchX = p.x;
-      if (state === "playing" && p.y < H * 0.6) {
-        if (player) player.justShot = true;
-      } else if (state === "start") startGame();
-      else if (state === "paused") togglePause();
-      else if (state === "gameover") startGame();
-    }
-    function onTouchMove(e: TouchEvent) {
-      e.preventDefault();
-      const t = e.touches[0];
-      if (t) touchX = canvasPos(t).x;
-    }
-    function onTouchEnd(e: TouchEvent) { e.preventDefault(); touchActive = false; }
-    function onMouseDown(e: MouseEvent) {
-      initAudio();
-      if (state === "playing" && e.clientY < H * 0.6 && player) player.justShot = true;
-    }
-
-    canvas.addEventListener("touchstart", onTouchStart, { passive: false });
-    canvas.addEventListener("touchmove", onTouchMove, { passive: false });
-    canvas.addEventListener("touchend", onTouchEnd, { passive: false });
-    canvas.addEventListener("mousedown", onMouseDown);
-
-    function shoot() {
-      if (!player || player.cd > 0) return;
-      playLaser();
-      player.cd = player.rapid > 0 ? 0.11 : 0.21;
-      const cx = player.x + player.w / 2;
-      const cy = player.y;
-      if (player.triple > 0) {
-        bullets.push({ x: cx - 14, y: cy, vy: -950, w: 4, h: 16 });
-        bullets.push({ x: cx, y: cy - 4, vy: -980, w: 4, h: 18 });
-        bullets.push({ x: cx + 14, y: cy, vy: -950, w: 4, h: 16 });
-      } else {
-        bullets.push({ x: cx, y: cy, vy: -980, w: 4, h: 18 });
-      }
-    }
-
-    function spawnEnemy() {
-      const isAlien = Math.random() < 0.55 + Math.min(0.25, level * 0.03);
-      const size = isAlien ? rand(28, 40) : rand(32, 52);
-      const x = rand(size, W - size);
-      enemies.push({
-        type: isAlien ? "alien" : "asteroid",
-        x: x - size / 2,
-        y: -size - 10,
-        w: size,
-        h: size,
-        vy: rand(70, 130) + level * 14,
-        hp: isAlien ? 1 : level > 3 ? 3 : 2,
-        rot: 0,
-        rs: rand(-1.8, 1.8),
-        phase: Math.random() * 6.28,
-        wob: isAlien ? 38 : 12,
-        pts: isAlien ? 20 : 12,
-        poly: isAlien ? null : Array.from({ length: 9 }, () => 0.75 + Math.random() * 0.35),
-      });
-    }
-
-    function spawnPower(x: number, y: number) {
-      const r = Math.random();
-      const type = r < 0.34 ? "rapid" : r < 0.67 ? "triple" : "shield";
-      powerups.push({ x, y, vy: 90, w: 28, h: 28, type, t: 0 });
-    }
-
     function explode(x: number, y: number, color: string, amount = 18) {
       for (let i = 0; i < amount; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const sp = rand(60, 280);
+        const a = Math.random() * Math.PI * 2, sp = rand(60, 280);
         particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(0.4, 0.9), max: 1, sz: rand(2, 5), c: color });
       }
     }
 
-    function hitPlayer() {
-      if (!player || player.inv > 0 || player.shield > 0) return;
-      lives--;
-      player.inv = 1.8;
-      shake = 16;
+    function makePlayer(cx: number, y: number, pw: number, ph: number, color: string, facing: -1 | 1): Player {
+      return { x: cx - pw / 2, y, w: pw, h: ph, speed: 480, targetX: cx - pw / 2, cd: 0, rapid: 0, triple: 0, shield: 0, inv: 0, justShot: false, score: 0, lives: 3, color, facing };
+    }
+
+    function showHUD(mode: GameMode) {
+      soloHUD.style.display = mode === "solo" ? "" : "none";
+      battleHUD.style.display = mode === "battle" ? "" : "none";
+    }
+
+    function heartStr(lives: number) {
+      return "♥".repeat(Math.max(0, lives)) + `<span style="opacity:.22">${"♥".repeat(Math.max(0, 3 - lives))}</span>`;
+    }
+
+    function updateSoloHUD() {
+      scoreEl.textContent = String(p1!.score).padStart(6, "0");
+      levelEl.textContent = "LVL " + level;
+      livesEl.innerHTML = heartStr(p1!.lives);
+      highStart.textContent = String(highScore);
+    }
+
+    function updateBattleHUD() {
+      p1ScoreEl.textContent = String(p1!.score).padStart(6, "0");
+      p1LivesEl.innerHTML = heartStr(p1!.lives);
+      p2ScoreEl.textContent = String(p2!.score).padStart(6, "0");
+      p2LivesEl.innerHTML = heartStr(p2!.lives);
+      arenaLevelEl.textContent = "LVL " + level;
+    }
+
+    function startSolo() {
+      initAudio();
+      gameMode = "solo";
+      const pw = Math.max(36, Math.min(64, W * 0.08)), ph = pw * 1.25;
+      p1 = makePlayer(W / 2, H - ph - 30, pw, ph, "#ff00ff", -1);
+      p2 = null;
+      bullets = []; enemies = []; particles = []; powerups = [];
+      level = 1; kills = 0; enemyTimer = 0; shake = 0;
+      autoFire = (document.getElementById("autoStart") as HTMLInputElement)?.checked ?? false;
+      showHUD("solo");
+      updateSoloHUD();
+      powerBar.style.display = "none";
+      state = "playing";
+      startOverlay.classList.add("hidden");
+      gameoverOverlay.classList.add("hidden");
+    }
+
+    function startBattle() {
+      initAudio();
+      gameMode = "battle";
+      const pw = Math.max(32, Math.min(56, W * 0.075)), ph = pw * 1.25;
+      p1 = makePlayer(W / 2, H - ph - 30, pw, ph, "#00ffff", -1);
+      p2 = makePlayer(W / 2, ph + 30, pw, ph, "#ff00ff", 1);
+      bullets = []; enemies = []; particles = []; powerups = [];
+      level = 1; kills = 0; enemyTimer = 0; shake = 0;
+      showHUD("battle");
+      updateBattleHUD();
+      powerBar.style.display = "none";
+      state = "playing";
+      startOverlay.classList.add("hidden");
+      gameoverOverlay.classList.add("hidden");
+    }
+
+    function togglePause() {
+      if (state === "playing") { state = "paused"; pausedOverlay.classList.remove("hidden"); }
+      else if (state === "paused") { state = "playing"; pausedOverlay.classList.add("hidden"); }
+    }
+
+    function returnToMenu() {
+      state = "start";
+      gameoverOverlay.classList.add("hidden");
+      pausedOverlay.classList.add("hidden");
+      startOverlay.classList.remove("hidden");
+      soloHUD.style.display = "";
+      battleHUD.style.display = "none";
+    }
+
+    function endGame(winner?: "p1" | "p2" | "draw") {
+      state = "gameover";
+      if (winner === "p1") { winnerEl.textContent = "★ P1 WINS! ★"; winnerEl.style.color = "#00ffff"; playWin(); }
+      else if (winner === "p2") { winnerEl.textContent = "★ P2 WINS! ★"; winnerEl.style.color = "#ff00ff"; playWin(); }
+      else if (winner === "draw") { winnerEl.textContent = "DRAW!"; winnerEl.style.color = "#ffffff"; playGameOver(); }
+      else { winnerEl.textContent = ""; playGameOver(); }
+      if (gameMode === "solo") {
+        const s = p1!.score;
+        if (s > highScore) { highScore = s; localStorage.setItem("neonArcadeHigh", String(s)); }
+        finalScoreEl.textContent = String(s);
+        finalHighEl.textContent = String(highScore);
+        highStart.textContent = String(highScore);
+      } else {
+        finalScoreEl.textContent = `P1: ${p1!.score}  P2: ${p2!.score}`;
+        finalHighEl.textContent = "";
+      }
+      gameoverOverlay.classList.remove("hidden");
+    }
+
+    function shootPlayer(p: Player, owner: BulletOwner) {
+      if (p.cd > 0) return;
+      playLaser();
+      p.cd = p.rapid > 0 ? 0.10 : 0.20;
+      const cx = p.x + p.w / 2;
+      const vy = p.facing * -950;
+      const fy = p.facing === -1 ? p.y : p.y + p.h;
+      if (p.triple > 0) {
+        bullets.push({ x: cx - 14, y: fy, vx: 0, vy, w: 4, h: 16, owner });
+        bullets.push({ x: cx, y: fy, vx: 0, vy, w: 4, h: 18, owner });
+        bullets.push({ x: cx + 14, y: fy, vx: 0, vy, w: 4, h: 16, owner });
+      } else {
+        bullets.push({ x: cx, y: fy, vx: 0, vy, w: 4, h: 18, owner });
+      }
+    }
+
+    function spawnSoloEnemy() {
+      const isAlien = Math.random() < 0.55 + Math.min(0.25, level * 0.03);
+      const size = isAlien ? rand(28, 40) : rand(32, 52);
+      enemies.push({
+        type: isAlien ? "alien" : "asteroid",
+        x: rand(size, W - size) - size / 2, y: -size - 10,
+        w: size, h: size, vx: 0, vy: rand(70, 130) + level * 14,
+        hp: isAlien ? 1 : level > 3 ? 3 : 2,
+        rot: 0, rs: rand(-1.8, 1.8), phase: Math.random() * 6.28,
+        wob: isAlien ? 38 : 12, pts: isAlien ? 20 : 12,
+        poly: isAlien ? null : Array.from({ length: 9 }, () => 0.75 + Math.random() * 0.35),
+      });
+    }
+
+    function spawnBattleEnemy() {
+      const fromLeft = Math.random() < 0.5;
+      const isAlien = Math.random() < 0.6 + Math.min(0.2, level * 0.025);
+      const size = isAlien ? rand(22, 36) : rand(28, 46);
+      const spd = rand(90, 160) + level * 12;
+      enemies.push({
+        type: isAlien ? "alien" : "asteroid",
+        x: fromLeft ? -size : W + size,
+        y: rand(H * 0.15, H * 0.85),
+        w: size, h: size, vx: fromLeft ? spd : -spd, vy: 0,
+        hp: isAlien ? 1 : level > 2 ? 3 : 2,
+        rot: 0, rs: rand(-2, 2), phase: Math.random() * 6.28,
+        wob: rand(30, 70), pts: isAlien ? 20 : 15,
+        poly: isAlien ? null : Array.from({ length: 9 }, () => 0.75 + Math.random() * 0.35),
+      });
+    }
+
+    function applyPowerup(p: Player, type: string) {
+      if (type === "rapid") p.rapid = 8; else if (type === "triple") p.triple = 8; else p.shield = 8;
+    }
+
+    function movePlayer(p: Player, left: boolean, right: boolean, touch: { active: boolean; x: number }, dt: number) {
+      if (touch.active) {
+        p.targetX = Math.max(0, Math.min(W - p.w, touch.x - p.w / 2));
+        p.x += (p.targetX - p.x) * 0.32;
+      } else {
+        p.x += ((left ? -1 : 0) + (right ? 1 : 0)) * p.speed * dt;
+        p.x = Math.max(4, Math.min(W - p.w - 4, p.x));
+      }
+      p.cd -= dt;
+      p.rapid = Math.max(0, p.rapid - dt);
+      p.triple = Math.max(0, p.triple - dt);
+      p.shield = Math.max(0, p.shield - dt);
+      p.inv = Math.max(0, p.inv - dt);
+    }
+
+    function hitPlayer(p: Player, who: "p1" | "p2"): boolean {
+      if (p.inv > 0) return false;
+      if (p.shield > 0) { p.shield = 0; shake = Math.max(shake, 8); explode(p.x + p.w / 2, p.y + p.h / 2, p.color, 10); return false; }
+      p.lives--; p.inv = 2.0; shake = Math.max(shake, 18);
       playExplode();
-      explode(player.x + player.w / 2, player.y + player.h / 2, "#ff00ff", 28);
-      updateHUD();
-      if (lives <= 0) { gameOver(); } else { player.shield = Math.max(player.shield, 0.5); }
+      explode(p.x + p.w / 2, p.y + p.h / 2, who === "p1" ? "#00ffff" : "#ff00ff", 28);
+      return true;
+    }
+
+    function updatePowerBar(p: Player) {
+      let active: { t: number; m: number; txt: string; c: string } | null = null;
+      if (p.shield > 0) active = { t: p.shield, m: 8, txt: "SHIELD", c: "#00ffff" };
+      else if (p.triple > 0) active = { t: p.triple, m: 8, txt: "TRIPLE", c: "#ff00ff" };
+      else if (p.rapid > 0) active = { t: p.rapid, m: 8, txt: "RAPID", c: "#0088ff" };
+      if (active) {
+        powerBar.style.display = "block";
+        powerFill.style.width = (active.t / active.m * 100) + "%";
+        powerFill.style.background = active.c;
+        powerText.textContent = active.txt;
+      } else powerBar.style.display = "none";
     }
 
     function update(dt: number) {
-      if (state !== "playing" || !player) return;
+      if (state !== "playing") return;
       dt = Math.min(dt, 0.033);
+      if (gameMode === "solo") updateSolo(dt);
+      else updateBattle(dt);
+      if (shake > 0) shake *= 0.88;
+    }
+
+    function updateSolo(dt: number) {
+      if (!p1) return;
       gridOffset = (gridOffset + dt * 45) % 40;
-
-      player.cd -= dt;
-      player.rapid = Math.max(0, player.rapid - dt);
-      player.triple = Math.max(0, player.triple - dt);
-      player.shield = Math.max(0, player.shield - dt);
-      player.inv = Math.max(0, player.inv - dt);
-
-      const dir = (keys["ArrowLeft"] || keys["KeyA"] ? -1 : 0) + (keys["ArrowRight"] || keys["KeyD"] ? 1 : 0);
-      if (touchActive) {
-        player.targetX = Math.max(0, Math.min(W - player.w, touchX - player.w / 2));
-        player.x += (player.targetX - player.x) * 0.3;
-      } else {
-        player.x += dir * player.speed * dt;
-        player.x = Math.max(4, Math.min(W - player.w - 4, player.x));
-        player.targetX = player.x;
-      }
-
-      if ((keys["Space"] || autoFire || player.justShot) && player.cd <= 0) {
-        shoot();
-        player.justShot = false;
-      }
+      movePlayer(p1, keys["ArrowLeft"] || keys["KeyA"], keys["ArrowRight"] || keys["KeyD"], touchP1, dt);
+      if ((keys["Space"] || autoFire || p1.justShot) && p1.cd <= 0) { shootPlayer(p1, "p1"); p1.justShot = false; }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
-        const b = bullets[i];
-        b.y += b.vy * dt;
+        const b = bullets[i]; b.y += b.vy * dt;
         if (b.y < -20) bullets.splice(i, 1);
       }
 
@@ -375,7 +347,7 @@ export default function NeonArcadeGame() {
       if (enemyTimer <= 0) {
         enemyTimer = Math.max(0.35, 1.6 - level * 0.11);
         const n = level < 2 ? 1 : Math.random() < 0.25 ? 2 : 1;
-        for (let i = 0; i < n; i++) spawnEnemy();
+        for (let i = 0; i < n; i++) spawnSoloEnemy();
       }
 
       for (let i = enemies.length - 1; i >= 0; i--) {
@@ -384,317 +356,362 @@ export default function NeonArcadeGame() {
         e.x += Math.sin(e.y * 0.008 + e.phase) * e.wob * dt;
         e.rot += e.rs * dt;
         if (e.y > H + 80) { enemies.splice(i, 1); continue; }
-        if (circleCollide(e.x + e.w / 2, e.y + e.h / 2, e.w * 0.45, player.x + player.w / 2, player.y + player.h / 2, player.w * 0.4)) {
-          if (player.shield > 0) {
-            player.shield = 0;
-            explode(e.x + e.w / 2, e.y + e.h / 2, "#00ffff", 22);
-            playExplode();
-            enemies.splice(i, 1);
-            shake = 10;
-          } else if (player.inv <= 0) {
-            hitPlayer();
-            enemies.splice(i, 1);
-          }
+        if (circleHit(e.x + e.w / 2, e.y + e.h / 2, e.w * 0.45, p1.x + p1.w / 2, p1.y + p1.h / 2, p1.w * 0.4)) {
+          hitPlayer(p1, "p1"); enemies.splice(i, 1);
+          updateSoloHUD();
+          if (p1.lives <= 0) { endGame(); return; }
+          continue;
         }
-      }
-
-      for (let i = enemies.length - 1; i >= 0; i--) {
-        const e = enemies[i];
+        let dead = false;
         for (let j = bullets.length - 1; j >= 0; j--) {
           const b = bullets[j];
           if (Math.abs(b.x - (e.x + e.w / 2)) < e.w * 0.48 && Math.abs(b.y - (e.y + e.h / 2)) < e.h * 0.55) {
-            bullets.splice(j, 1);
-            e.hp--;
-            playHit();
-            explode(b.x, b.y, "#00ffff", 6);
+            bullets.splice(j, 1); e.hp--; playHit(); explode(b.x, b.y, "#00ffff", 6);
             if (e.hp <= 0) {
-              score += e.pts;
-              kills++;
+              p1.score += e.pts; kills++;
               explode(e.x + e.w / 2, e.y + e.h / 2, e.type === "alien" ? "#00ffff" : "#ff00ff", 24);
-              playExplode();
-              shake = Math.max(shake, 6);
-              if (Math.random() < 0.16) spawnPower(e.x + e.w / 2, e.y + e.h / 2);
-              enemies.splice(i, 1);
-              updateHUD();
+              playExplode(); shake = Math.max(shake, 6);
+              if (Math.random() < 0.16) powerups.push({ x: e.x + e.w / 2, y: e.y + e.h / 2, vx: 0, vy: 90, w: 28, h: 28, type: ["rapid","triple","shield"][Math.floor(Math.random()*3)], t: 0 });
+              enemies.splice(i, 1); updateSoloHUD(); dead = true;
             }
             break;
           }
         }
+        if (dead) continue;
       }
 
       for (let i = powerups.length - 1; i >= 0; i--) {
-        const p = powerups[i];
-        p.y += p.vy * dt;
-        p.t += dt;
-        if (p.y > H + 40) { powerups.splice(i, 1); continue; }
-        if (circleCollide(p.x, p.y, 18, player.x + player.w / 2, player.y + player.h / 2, player.w * 0.5)) {
-          playPower();
-          if (p.type === "rapid") player.rapid = 8;
-          else if (p.type === "triple") player.triple = 8;
-          else player.shield = 8;
-          explode(p.x, p.y, p.type === "rapid" ? "#0088ff" : p.type === "triple" ? "#ff00ff" : "#00ffff", 16);
+        const pu = powerups[i]; pu.y += pu.vy * dt; pu.t += dt;
+        if (pu.y > H + 40) { powerups.splice(i, 1); continue; }
+        if (circleHit(pu.x, pu.y, 18, p1.x + p1.w / 2, p1.y + p1.h / 2, p1.w * 0.5)) {
+          playPower(); applyPowerup(p1, pu.type);
+          explode(pu.x, pu.y, pu.type === "rapid" ? "#0088ff" : pu.type === "triple" ? "#ff00ff" : "#00ffff", 16);
           powerups.splice(i, 1);
         }
       }
 
       for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.life -= dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += 80 * dt;
+        const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 80 * dt;
         if (p.life <= 0) particles.splice(i, 1);
       }
       if (particles.length > 400) particles.splice(0, particles.length - 400);
 
-      const need = 16 + level * 4;
-      if (kills >= need) {
-        level++;
-        kills = 0;
-        updateHUD();
-        explode(W / 2, H * 0.3, "#ffffff", 30);
-      }
-
-      let active: { t: number; m: number; txt: string; c: string } | null = null;
-      if (player.shield > 0) active = { t: player.shield, m: 8, txt: "SHIELD", c: "#00ffff" };
-      else if (player.triple > 0) active = { t: player.triple, m: 8, txt: "TRIPLE", c: "#ff00ff" };
-      else if (player.rapid > 0) active = { t: player.rapid, m: 8, txt: "RAPID", c: "#0088ff" };
-      if (active) {
-        powerBar.style.display = "block";
-        (powerFill as HTMLElement).style.width = (active.t / active.m * 100) + "%";
-        (powerFill as HTMLElement).style.background = active.c;
-        powerText.textContent = active.txt;
-      } else {
-        powerBar.style.display = "none";
-      }
-
-      if (shake > 0) shake *= 0.88;
+      if (kills >= 16 + level * 4) { level++; kills = 0; updateSoloHUD(); explode(W / 2, H * 0.3, "#fff", 30); }
+      updatePowerBar(p1);
     }
 
-    function circleCollide(x1: number, y1: number, r1: number, x2: number, y2: number, r2: number) {
-      const dx = x1 - x2, dy = y1 - y2;
-      return dx * dx + dy * dy < (r1 + r2) * (r1 + r2);
-    }
-    function rand(a: number, b: number) { return a + Math.random() * (b - a); }
+    function updateBattle(dt: number) {
+      if (!p1 || !p2) return;
+      gridOffset = (gridOffset + dt * 20) % 40;
 
-    function drawGrid() {
-      const horizon = H * 0.58;
-      ctx.save();
-      ctx.shadowBlur = 24;
-      ctx.shadowColor = "#ff00ff";
-      ctx.strokeStyle = "rgba(255,0,255,0.9)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, horizon);
-      ctx.lineTo(W, horizon);
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = "rgba(0,255,255,0.18)";
-      ctx.lineWidth = 1;
-      for (let x = -W; x < W * 2; x += 70) {
-        ctx.beginPath();
-        ctx.moveTo(x, horizon);
-        const vx = W / 2 + (x - W / 2) * 0.12;
-        ctx.lineTo(vx, H);
-        ctx.stroke();
+      movePlayer(p1, keys["KeyA"], keys["KeyD"], touchP1, dt);
+      movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], touchP2, dt);
+
+      if ((keys["Space"] || p1.justShot) && p1.cd <= 0) { shootPlayer(p1, "p1"); p1.justShot = false; }
+      if ((keys["Enter"] || keys["ShiftRight"] || keys["ShiftLeft"] || p2.justShot) && p2.cd <= 0) { shootPlayer(p2, "p2"); p2.justShot = false; }
+
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > H + 20) bullets.splice(i, 1);
       }
-      ctx.strokeStyle = "rgba(0,255,255,0.22)";
-      for (let y = 0; y < 26; y++) {
-        const yy = horizon + y * 28 + gridOffset * (y * 0.06 + 0.6);
-        if (yy > H) continue;
-        const t = (yy - horizon) / (H - horizon);
-        const alpha = 0.25 + t * 0.5;
-        ctx.globalAlpha = alpha * 0.9;
-        ctx.beginPath();
-        ctx.moveTo(0, yy);
-        ctx.lineTo(W, yy);
-        ctx.stroke();
+
+      enemyTimer -= dt;
+      if (enemyTimer <= 0) {
+        enemyTimer = Math.max(0.4, 1.5 - level * 0.09);
+        spawnBattleEnemy();
+        if (level > 2 && Math.random() < 0.3) spawnBattleEnemy();
       }
-      ctx.restore();
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        e.x += e.vx * dt;
+        e.y += Math.sin(e.x * 0.012 + e.phase) * e.wob * dt;
+        e.rot += e.rs * dt;
+        if (e.x < -110 || e.x > W + 110) { enemies.splice(i, 1); continue; }
+
+        let dead = false;
+        for (let j = bullets.length - 1; j >= 0; j--) {
+          const b = bullets[j];
+          if (Math.abs(b.x - (e.x + e.w / 2)) < e.w * 0.5 && Math.abs(b.y - (e.y + e.h / 2)) < e.h * 0.5) {
+            bullets.splice(j, 1); e.hp--; playHit(); explode(b.x, b.y, "#aaffff", 6);
+            if (e.hp <= 0) {
+              (b.owner === "p1" ? p1 : p2)!.score += e.pts; kills++;
+              explode(e.x + e.w / 2, e.y + e.h / 2, e.type === "alien" ? "#00ffff" : "#ff00ff", 24);
+              playExplode(); shake = Math.max(shake, 6);
+              if (Math.random() < 0.18) {
+                const vy = e.y > H / 2 ? -60 : 60;
+                powerups.push({ x: e.x + e.w / 2, y: e.y + e.h / 2, vx: 0, vy, w: 28, h: 28, type: ["rapid","triple","shield"][Math.floor(Math.random()*3)], t: 0 });
+              }
+              enemies.splice(i, 1); updateBattleHUD(); dead = true;
+            }
+            break;
+          }
+        }
+        if (dead) continue;
+
+        if (circleHit(e.x + e.w / 2, e.y + e.h / 2, e.w * 0.42, p1.x + p1.w / 2, p1.y + p1.h / 2, p1.w * 0.4)) {
+          hitPlayer(p1, "p1"); enemies.splice(i, 1); updateBattleHUD(); continue;
+        }
+        if (circleHit(e.x + e.w / 2, e.y + e.h / 2, e.w * 0.42, p2.x + p2.w / 2, p2.y + p2.h / 2, p2.w * 0.4)) {
+          hitPlayer(p2, "p2"); enemies.splice(i, 1); updateBattleHUD(); continue;
+        }
+      }
+
+      for (let j = bullets.length - 1; j >= 0; j--) {
+        const b = bullets[j];
+        if (b.owner === "p1" && circleHit(b.x, b.y, 8, p2.x + p2.w / 2, p2.y + p2.h / 2, p2.w * 0.42)) {
+          bullets.splice(j, 1);
+          if (hitPlayer(p2, "p2")) p1.score += 100;
+          updateBattleHUD();
+        } else if (b.owner === "p2" && circleHit(b.x, b.y, 8, p1.x + p1.w / 2, p1.y + p1.h / 2, p1.w * 0.42)) {
+          bullets.splice(j, 1);
+          if (hitPlayer(p1, "p1")) p2.score += 100;
+          updateBattleHUD();
+        }
+      }
+
+      for (let i = powerups.length - 1; i >= 0; i--) {
+        const pu = powerups[i]; pu.x += pu.vx * dt; pu.y += pu.vy * dt; pu.t += dt;
+        if (pu.y > H + 40 || pu.y < -40) { powerups.splice(i, 1); continue; }
+        if (circleHit(pu.x, pu.y, 16, p1.x + p1.w / 2, p1.y + p1.h / 2, p1.w * 0.5)) {
+          playPower(); applyPowerup(p1, pu.type);
+          explode(pu.x, pu.y, pu.type === "shield" ? "#00ffff" : pu.type === "triple" ? "#ff00ff" : "#0088ff", 16);
+          powerups.splice(i, 1); continue;
+        }
+        if (circleHit(pu.x, pu.y, 16, p2.x + p2.w / 2, p2.y + p2.h / 2, p2.w * 0.5)) {
+          playPower(); applyPowerup(p2, pu.type);
+          explode(pu.x, pu.y, pu.type === "shield" ? "#ff00ff" : pu.type === "triple" ? "#00ffff" : "#0088ff", 16);
+          powerups.splice(i, 1); continue;
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+      if (particles.length > 500) particles.splice(0, particles.length - 500);
+
+      if (kills >= 12 + level * 3) { level++; kills = 0; updateBattleHUD(); explode(W / 2, H / 2, "#fff", 40); }
+
+      const p1Dead = p1.lives <= 0, p2Dead = p2.lives <= 0;
+      if (p1Dead && p2Dead) { endGame("draw"); return; }
+      if (p1Dead) { endGame("p2"); return; }
+      if (p2Dead) { endGame("p1"); return; }
     }
 
-    function render() {
-      ctx.fillStyle = "#020208";
-      ctx.fillRect(0, 0, W, H);
+    function drawBg() {
+      ctx.fillStyle = "#020208"; ctx.fillRect(0, 0, W, H);
       const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, "#0b0024");
-      g.addColorStop(0.5, "#050510");
-      g.addColorStop(1, "#000");
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, W, H);
+      g.addColorStop(0, "#0b0024"); g.addColorStop(0.5, "#050510"); g.addColorStop(1, "#000");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
 
+    function drawStars(dt: number) {
       ctx.save();
       for (const s of stars) {
-        s.y += s.v * 0.016;
-        if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
-        ctx.globalAlpha = s.a;
-        ctx.fillStyle = "#bff";
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = "#0ff";
+        s.y += s.v * dt; if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+        ctx.globalAlpha = s.a; ctx.fillStyle = "#bff"; ctx.shadowBlur = 8; ctx.shadowColor = "#0ff";
         ctx.fillRect(s.x, s.y, s.s, s.s);
       }
       ctx.restore();
+    }
 
-      drawGrid();
+    function drawSoloGrid() {
+      const hz = H * 0.58;
+      ctx.save();
+      ctx.shadowBlur = 24; ctx.shadowColor = "#ff00ff"; ctx.strokeStyle = "rgba(255,0,255,0.9)"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, hz); ctx.lineTo(W, hz); ctx.stroke();
+      ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(0,255,255,0.18)"; ctx.lineWidth = 1;
+      for (let x = -W; x < W * 2; x += 70) {
+        ctx.beginPath(); ctx.moveTo(x, hz); ctx.lineTo(W / 2 + (x - W / 2) * 0.12, H); ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(0,255,255,0.22)";
+      for (let y = 0; y < 26; y++) {
+        const yy = hz + y * 28 + gridOffset * (y * 0.06 + 0.6);
+        if (yy > H) continue;
+        ctx.globalAlpha = (0.25 + (yy - hz) / (H - hz) * 0.5) * 0.9;
+        ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
+      }
+      ctx.restore();
+    }
 
+    function drawBattleArena() {
+      const mid = H / 2;
+      ctx.save();
+      ctx.fillStyle = "rgba(0,255,255,0.022)"; ctx.fillRect(0, mid, W, H - mid);
+      ctx.fillStyle = "rgba(255,0,255,0.022)"; ctx.fillRect(0, 0, W, mid);
+      ctx.strokeStyle = "rgba(255,0,255,0.1)"; ctx.lineWidth = 1;
+      const gx = (gridOffset * 1.5) % 60;
+      for (let x = -60 + gx; x < W + 60; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      ctx.strokeStyle = "rgba(0,255,255,0.1)";
+      for (let y = -40; y < H + 40; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      ctx.setLineDash([14, 8]); ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.lineWidth = 2;
+      ctx.shadowBlur = 12; ctx.shadowColor = "#fff";
+      ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(W, mid); ctx.stroke();
+      ctx.setLineDash([]); ctx.restore();
+    }
+
+    function drawShip(p: Player) {
+      ctx.save(); ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
+      if (p.facing === 1) ctx.scale(1, -1);
+      if (p.shield > 0) {
+        ctx.globalAlpha = 0.45 + 0.25 * Math.sin(Date.now() * 0.01);
+        ctx.shadowBlur = 28; ctx.shadowColor = p.color; ctx.strokeStyle = p.color + "aa"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 2, p.w * 0.85, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      const blink = p.inv > 0 ? 0.5 + 0.5 * Math.sin(Date.now() * 0.02) : 1;
+      ctx.globalAlpha = blink;
+      ctx.shadowBlur = 22; ctx.shadowColor = p.color; ctx.fillStyle = p.color; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, -p.h * 0.52); ctx.lineTo(-p.w * 0.48, p.h * 0.48);
+      ctx.lineTo(-p.w * 0.20, p.h * 0.28); ctx.lineTo(p.w * 0.20, p.h * 0.28);
+      ctx.lineTo(p.w * 0.48, p.h * 0.48); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 14; ctx.shadowColor = "#fff"; ctx.fillStyle = "#fff";
+      ctx.beginPath(); ctx.arc(0, -p.h * 0.06, p.w * 0.17, 0, Math.PI * 2); ctx.fill();
+      const fl = rand(6, 14);
+      ctx.fillStyle = p.color + "cc"; ctx.shadowBlur = 18; ctx.shadowColor = p.color;
+      ctx.fillRect(-p.w * 0.18, p.h * 0.3, p.w * 0.14, fl);
+      ctx.fillRect(p.w * 0.04, p.h * 0.3, p.w * 0.14, fl);
+      ctx.restore();
+    }
+
+    function drawEnemy(e: Enemy) {
+      ctx.save(); ctx.translate(e.x + e.w / 2, e.y + e.h / 2); ctx.rotate(e.rot);
+      if (e.type === "asteroid") {
+        ctx.shadowBlur = 18; ctx.shadowColor = "#ff00ff"; ctx.fillStyle = "rgba(255,0,255,0.12)"; ctx.strokeStyle = "#ff00ff"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < e.poly!.length; i++) { const a = (i / e.poly!.length) * Math.PI * 2, r = (e.w / 2) * e.poly![i]; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.shadowBlur = 20; ctx.shadowColor = "#00ffff"; ctx.fillStyle = "#00e5ff";
+        ctx.beginPath(); ctx.moveTo(0, -e.h * 0.55); ctx.lineTo(-e.w * 0.5, e.h * 0.45); ctx.lineTo(-e.w * 0.22, e.h * 0.2); ctx.lineTo(e.w * 0.22, e.h * 0.2); ctx.lineTo(e.w * 0.5, e.h * 0.45); ctx.closePath(); ctx.fill();
+        ctx.shadowColor = "#ff00ff"; ctx.fillStyle = "#ff55ff"; ctx.beginPath(); ctx.arc(0, 0, e.w * 0.18, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function render(dt: number) {
+      drawBg(); drawStars(dt);
+      if (gameMode === "solo") drawSoloGrid(); else drawBattleArena();
       if (state === "start") return;
 
       ctx.save();
       if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 1.6, (Math.random() - 0.5) * shake);
 
-      for (const p of powerups) {
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.t * 2);
-        const col = p.type === "rapid" ? "#0088ff" : p.type === "triple" ? "#ff00ff" : "#00ffff";
-        ctx.shadowBlur = 20;
-        ctx.shadowColor = col;
-        ctx.strokeStyle = col;
-        ctx.fillStyle = col + "30";
-        ctx.lineWidth = 2;
-        ctx.fillRect(-14, -14, 28, 28);
-        ctx.strokeRect(-14, -14, 28, 28);
-        ctx.fillStyle = "#fff";
-        ctx.font = 'bold 14px "Press Start 2P"';
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(p.type === "rapid" ? "R" : p.type === "triple" ? "3" : "S", 0, 1);
-        ctx.restore();
+      for (const pu of powerups) {
+        ctx.save(); ctx.translate(pu.x, pu.y); ctx.rotate(pu.t * 2);
+        const col = pu.type === "rapid" ? "#0088ff" : pu.type === "triple" ? "#ff00ff" : "#00ffff";
+        ctx.shadowBlur = 20; ctx.shadowColor = col; ctx.strokeStyle = col; ctx.fillStyle = col + "30"; ctx.lineWidth = 2;
+        ctx.fillRect(-14, -14, 28, 28); ctx.strokeRect(-14, -14, 28, 28);
+        ctx.fillStyle = "#fff"; ctx.font = 'bold 14px "Press Start 2P"'; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(pu.type === "rapid" ? "R" : pu.type === "triple" ? "3" : "S", 0, 1); ctx.restore();
       }
 
-      ctx.shadowBlur = 16;
-      ctx.shadowColor = "#00ffff";
       for (const b of bullets) {
-        ctx.fillStyle = "#7fffff";
-        ctx.fillRect(b.x - 2, b.y, 4, b.h);
-        ctx.fillStyle = "#00ffff";
-        ctx.fillRect(b.x - 1, b.y, 2, b.h);
+        const col = b.owner === "p1" ? "#00ffff" : "#ff00ff";
+        ctx.shadowBlur = 16; ctx.shadowColor = col;
+        ctx.fillStyle = col + "aa"; ctx.fillRect(b.x - 2, b.y, 4, b.h);
+        ctx.fillStyle = col; ctx.fillRect(b.x - 1, b.y, 2, b.h);
       }
       ctx.shadowBlur = 0;
 
-      for (const e of enemies) {
-        ctx.save();
-        ctx.translate(e.x + e.w / 2, e.y + e.h / 2);
-        ctx.rotate(e.rot);
-        if (e.type === "asteroid") {
-          ctx.shadowBlur = 18;
-          ctx.shadowColor = "#ff00ff";
-          ctx.fillStyle = "rgba(255,0,255,0.12)";
-          ctx.strokeStyle = "#ff00ff";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          for (let i = 0; i < e.poly!.length; i++) {
-            const a = (i / e.poly!.length) * Math.PI * 2;
-            const r = (e.w / 2) * e.poly![i];
-            ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-          }
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          ctx.shadowBlur = 20;
-          ctx.shadowColor = "#00ffff";
-          ctx.fillStyle = "#00e5ff";
-          ctx.beginPath();
-          ctx.moveTo(0, -e.h * 0.55);
-          ctx.lineTo(-e.w * 0.5, e.h * 0.45);
-          ctx.lineTo(-e.w * 0.22, e.h * 0.2);
-          ctx.lineTo(e.w * 0.22, e.h * 0.2);
-          ctx.lineTo(e.w * 0.5, e.h * 0.45);
-          ctx.closePath();
-          ctx.fill();
-          ctx.shadowColor = "#ff00ff";
-          ctx.fillStyle = "#ff55ff";
-          ctx.beginPath();
-          ctx.arc(0, 0, e.w * 0.18, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
-      }
+      for (const e of enemies) drawEnemy(e);
 
       for (const p of particles) {
-        ctx.globalAlpha = Math.max(0, p.life / p.max);
-        ctx.shadowBlur = 10;
-        ctx.shadowColor = p.c;
-        ctx.fillStyle = p.c;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.sz, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.shadowBlur = 10; ctx.shadowColor = p.c; ctx.fillStyle = p.c;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.sz, 0, Math.PI * 2); ctx.fill();
       }
       ctx.globalAlpha = 1;
 
-      if (player) {
-        ctx.save();
-        ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
-        if (player.shield > 0) {
-          ctx.globalAlpha = 0.45 + 0.25 * Math.sin(Date.now() * 0.01);
-          ctx.shadowBlur = 28;
-          ctx.shadowColor = "#00ffff";
-          ctx.strokeStyle = "#7fffff";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(0, 2, player.w * 0.85, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-        }
-        const blink = player.inv > 0 ? 0.5 + 0.5 * Math.sin(Date.now() * 0.02) : 1;
-        ctx.globalAlpha = blink;
-        ctx.shadowBlur = 22;
-        ctx.shadowColor = "#ff00ff";
-        ctx.fillStyle = "#ff00ff";
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, -player.h * 0.52);
-        ctx.lineTo(-player.w * 0.48, player.h * 0.48);
-        ctx.lineTo(-player.w * 0.2, player.h * 0.28);
-        ctx.lineTo(player.w * 0.2, player.h * 0.28);
-        ctx.lineTo(player.w * 0.48, player.h * 0.48);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.shadowBlur = 16;
-        ctx.shadowColor = "#00ffff";
-        ctx.fillStyle = "#00ffff";
-        ctx.beginPath();
-        ctx.arc(0, -player.h * 0.05, player.w * 0.18, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 18;
-        ctx.shadowColor = "#00ffff";
-        ctx.fillStyle = "rgba(0,255,255,0.8)";
-        ctx.fillRect(-player.w * 0.18, player.h * 0.3, player.w * 0.14, rand(6, 12));
-        ctx.fillRect(player.w * 0.04, player.h * 0.3, player.w * 0.14, rand(6, 12));
-        ctx.restore();
-      }
-
+      if (p1) drawShip(p1);
+      if (p2) drawShip(p2);
       ctx.restore();
     }
 
+    function onKeyDown(e: KeyboardEvent) {
+      const ctrl = ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space","KeyA","KeyD","KeyW","KeyS","KeyP","Enter","ShiftRight","ShiftLeft"];
+      if (ctrl.includes(e.code)) e.preventDefault();
+      keys[e.code] = true;
+      if (e.code === "KeyP") togglePause();
+      if (state === "paused" && e.code === "Enter") togglePause();
+    }
+    function onKeyUp(e: KeyboardEvent) { keys[e.code] = false; }
+
+    function cPos(t: Touch) {
+      const r = canvas.getBoundingClientRect();
+      return { x: (t.clientX - r.left) * (W / r.width), y: (t.clientY - r.top) * (H / r.height) };
+    }
+
+    function onTouchStart(e: TouchEvent) {
+      e.preventDefault(); initAudio();
+      if (state === "start") return;
+      if (state === "paused") { togglePause(); return; }
+      if (state === "gameover") return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i], p = cPos(t);
+        if (gameMode === "battle") {
+          if (p.y > H * 0.52) { touchP1.active = true; touchP1.x = p.x; p1!.justShot = true; }
+          else { touchP2.active = true; touchP2.x = p.x; p2!.justShot = true; }
+        } else {
+          touchP1.active = true; touchP1.x = p.x;
+          if (p.y < H * 0.6) p1!.justShot = true;
+        }
+      }
+    }
+    function onTouchMove(e: TouchEvent) {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i], p = cPos(t);
+        if (gameMode === "battle") {
+          if (p.y > H * 0.52) { touchP1.active = true; touchP1.x = p.x; }
+          else { touchP2.active = true; touchP2.x = p.x; }
+        } else { touchP1.x = p.x; }
+      }
+    }
+    function onTouchEnd(e: TouchEvent) {
+      e.preventDefault();
+      if (e.touches.length === 0) { touchP1.active = false; touchP2.active = false; }
+    }
+    function onMouseDown(e: MouseEvent) {
+      initAudio();
+      if (state === "playing" && gameMode === "solo" && e.clientY < H * 0.6 && p1) p1.justShot = true;
+    }
+    function onDocTouchMove(e: TouchEvent) { if (e.target === canvas) e.preventDefault(); }
+
     function loop(t: number) {
       animFrameId = requestAnimationFrame(loop);
-      const dt = (t - lastTime) / 1000 || 0.016;
+      const dt = Math.min((t - lastTime) / 1000, 0.033) || 0.016;
       lastTime = t;
       update(dt);
-      render();
+      render(dt);
     }
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    canvas.addEventListener("touchstart", onTouchStart, { passive: false });
+    canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+    canvas.addEventListener("touchend", onTouchEnd, { passive: false });
+    canvas.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("touchmove", onDocTouchMove, { passive: false });
+
+    soloStartBtn?.addEventListener("click", startSolo);
+    battleStartBtn?.addEventListener("click", startBattle);
+    restartBtn?.addEventListener("click", () => { gameMode === "solo" ? startSolo() : startBattle(); });
+    menuBtn?.addEventListener("click", returnToMenu);
+    $("pauseBtn")?.addEventListener("click", togglePause);
+    $("paused")?.addEventListener("click", togglePause);
+    autoFireEl?.addEventListener("change", (e) => { autoFire = (e.target as HTMLInputElement).checked; });
 
     window.addEventListener("resize", resize);
     resize();
-    updateHUD();
     highStart.textContent = String(highScore);
     animFrameId = requestAnimationFrame(loop);
-
-    function onDocTouchMove(e: TouchEvent) {
-      if (e.target === canvas) e.preventDefault();
-    }
-    document.addEventListener("touchmove", onDocTouchMove, { passive: false });
 
     return () => {
       cancelAnimationFrame(animFrameId);
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
-      autoFireEl.removeEventListener("change", onAutoFire);
       canvas.removeEventListener("touchstart", onTouchStart);
       canvas.removeEventListener("touchmove", onTouchMove);
       canvas.removeEventListener("touchend", onTouchEnd);
