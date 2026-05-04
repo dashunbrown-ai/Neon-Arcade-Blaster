@@ -25,3 +25,18 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+
+## Neon Arcade Blaster
+
+Two-artifact game: `artifacts/neon-arcade` (Vite/React web) + `artifacts/neon-arcade-mobile` (Expo WebView wrapper).
+
+Online multiplayer uses a WebSocket relay in `artifacts/api-server` at `/api/ws`:
+- Clients send `{t:'create'}` (host) or `{t:'join', code}` (client) → server returns `created`/`joined`/`opponent` events.
+- Host is authoritative: sends `{t:'state', p1, p2, b, e, pu, lv, sk}` ~30Hz; client sends `{t:'input', x, s}` ~25Hz.
+- Server enforces roles (only host may emit `state`/`evt`, only client may emit `input`) and prevents duplicate room ops on the same socket.
+- Rooms cleaned up when host disconnects or after 30 minutes idle.
+- Room codes: 4 chars from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no I/O/0/1).
+
+LocalStorage keys: `neonArcadeHigh`, `neonCredits`, `neonOwnedShips`, `neonCurrentShip`, `neonMusic` ('on'/'off'), `neonAuto` ('on'/'off').
+
+Mobile uses `Vibration` and a postMessage bridge from the WebView for haptics.

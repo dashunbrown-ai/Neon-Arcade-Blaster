@@ -61,6 +61,9 @@ function App() {
           <button id="battleStartBtn" className="neon-btn neon-btn-battle">
             ⚔ 2P BATTLE ARENA
           </button>
+          <button id="onlineBtn" className="neon-btn" style={{ borderColor: "#00ff88", boxShadow: "0 0 18px #00ff88, inset 0 0 18px rgba(0,255,136,0.12)", textShadow: "0 0 8px #00ff88", color: "#00ff88" }}>
+            🌐 ONLINE BATTLE
+          </button>
           <button id="hangarBtn" className="neon-btn" style={{ borderColor: "#ffdd33", boxShadow: "0 0 18px #ffdd33, inset 0 0 18px rgba(255,221,51,0.12)", textShadow: "0 0 8px #ffdd33" }}>
             🛸 SHIP HANGAR
           </button>
@@ -86,6 +89,39 @@ function App() {
         <button id="hangarBackBtn" className="neon-btn" style={{ marginTop: 16 }}>
           ◀ BACK
         </button>
+      </div>
+
+      <div id="onlineOv" className="overlay hidden">
+        <h1 className="neon-title" style={{ fontSize: "clamp(20px,6vw,46px)", color: "#fff", textShadow: "0 0 8px #00ff88, 0 0 18px #00ff88, 0 0 36px #00ffff" }}>
+          ONLINE BATTLE
+        </h1>
+        <div id="onlineMain">
+          <button id="onlineHostBtn" className="neon-btn" style={{ borderColor: "#00ff88", color: "#00ff88", boxShadow: "0 0 18px #00ff88", marginTop: 16 }}>
+            ➕ HOST GAME
+          </button>
+          <div style={{ margin: "20px 0 8px", color: "#aaa", fontSize: 9 }}>— OR —</div>
+          <input id="onlineCodeInput" type="text" maxLength={4} placeholder="CODE" style={{
+            background: "rgba(0,0,0,0.6)", border: "2px solid #00ffff", color: "#00ffff",
+            padding: "10px 14px", fontFamily: "inherit", fontSize: 22, textAlign: "center",
+            letterSpacing: 4, width: 140, borderRadius: 8, textTransform: "uppercase",
+            outline: "none", boxShadow: "0 0 12px rgba(0,255,255,0.4)"
+          }} />
+          <br />
+          <button id="onlineJoinBtn" className="neon-btn" style={{ marginTop: 12 }}>
+            ▶ JOIN GAME
+          </button>
+        </div>
+        <div id="onlineStatus" style={{ marginTop: 24, color: "#00ff88", fontSize: 11, minHeight: 20, textShadow: "0 0 6px #00ff88" }}></div>
+        <div id="onlineRoomBox" className="hidden" style={{ marginTop: 12 }}>
+          <div style={{ color: "#aaa", fontSize: 9 }}>SHARE THIS CODE:</div>
+          <div id="onlineRoomCode" style={{ fontSize: 38, color: "#00ffff", letterSpacing: 8, textShadow: "0 0 14px #00ffff", margin: "8px 0" }}></div>
+        </div>
+        <button id="onlineBackBtn" className="neon-btn neon-btn-battle" style={{ marginTop: 18 }}>
+          ◀ BACK
+        </button>
+        <p style={{ color: "#888", fontSize: 9, marginTop: 14, maxWidth: 320 }}>
+          Host plays as CYAN (bottom). Joiner plays as MAGENTA (top). Auto-fire is on for online play.
+        </p>
       </div>
 
       <div id="paused" className="overlay hidden">

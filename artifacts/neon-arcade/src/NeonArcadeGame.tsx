@@ -252,6 +252,15 @@ export default function NeonArcadeGame() {
       } catch (e) {}
     }
 
+    // === ONLINE MULTIPLAYER STATE ===
+    let onlineRole: "none" | "host" | "client" = "none";
+    let ws: WebSocket | null = null;
+    let roomCode = "";
+    let netRemoteInput = { x: 0.5, shoot: false };
+    let netLocalInput = { x: 0.5, shoot: false };
+    let lastStateSend = 0;
+    let lastInputSend = 0;
+
     const playLaser = () => beep({ freq: 900, freq2: 320, dur: 0.07, type: "square", vol: 0.13 });
     const playHit = () => beep({ freq: 220, dur: 0.04, type: "sawtooth", vol: 0.06 });
 
@@ -406,6 +415,180 @@ export default function NeonArcadeGame() {
       gameoverOverlay.classList.add("hidden");
     }
 
+    // === ONLINE MULTIPLAYER FUNCTIONS ===
+    function wsURL() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      return `${proto}//${location.host}/api/ws`;
+    }
+    function setOnlineStatus(s: string) {
+      const el = document.getElementById("onlineStatus");
+      if (el) el.textContent = s;
+    }
+    function showRoomCode(code: string) {
+      const box = document.getElementById("onlineRoomBox");
+      const codeEl = document.getElementById("onlineRoomCode");
+      if (box && codeEl) { box.classList.remove("hidden"); codeEl.textContent = code; }
+    }
+    function hideRoomCode() {
+      document.getElementById("onlineRoomBox")?.classList.add("hidden");
+    }
+    function openOnlineMenu() {
+      startOverlay.classList.add("hidden");
+      document.getElementById("onlineOv")?.classList.remove("hidden");
+      hideRoomCode();
+      setOnlineStatus("");
+    }
+    function closeOnlineMenu() {
+      document.getElementById("onlineOv")?.classList.add("hidden");
+      startOverlay.classList.remove("hidden");
+      teardownWS();
+    }
+    function teardownWS() {
+      if (ws) { try { ws.close(); } catch {} ws = null; }
+      onlineRole = "none";
+      roomCode = "";
+      netRemoteInput = { x: 0.5, shoot: false };
+      netLocalInput = { x: 0.5, shoot: false };
+    }
+    function startOnlineBattle() {
+      initAudio();
+      gameMode = "battle";
+      const pw = Math.max(32, Math.min(56, W * 0.075)), ph = pw * 1.25;
+      p1 = makePlayer(W / 2, H - ph - 30, pw, ph, "#00ffff", -1, currentShipId);
+      p2 = makePlayer(W / 2, ph + 30, pw, ph, "#ff00ff", 1, currentShipId);
+      bullets = []; enemies = []; particles = []; powerups = [];
+      level = 1; kills = 0; enemyTimer = 0; shake = 0;
+      showHUD("battle"); updateBattleHUD();
+      powerBar.style.display = "none";
+      state = "playing";
+      startOverlay.classList.add("hidden");
+      gameoverOverlay.classList.add("hidden");
+      document.getElementById("onlineOv")?.classList.add("hidden");
+    }
+    function connectWS(): Promise<void> {
+      return new Promise((resolve, reject) => {
+        try {
+          const w = new WebSocket(wsURL());
+          ws = w;
+          w.onopen = () => resolve();
+          w.onerror = () => reject(new Error("ws error"));
+          w.onmessage = onWSMessage;
+          w.onclose = onWSClose;
+        } catch (e) {
+          reject(e);
+        }
+      });
+    }
+    async function hostGame() {
+      teardownWS();
+      setOnlineStatus("Connecting...");
+      try {
+        await connectWS();
+        onlineRole = "host";
+        ws!.send(JSON.stringify({ t: "create" }));
+      } catch {
+        setOnlineStatus("Connection failed");
+      }
+    }
+    async function joinGame(code: string) {
+      if (!code || code.length < 3) { setOnlineStatus("Enter a valid code"); return; }
+      teardownWS();
+      setOnlineStatus("Connecting...");
+      try {
+        await connectWS();
+        onlineRole = "client";
+        ws!.send(JSON.stringify({ t: "join", code: code.toUpperCase() }));
+      } catch {
+        setOnlineStatus("Connection failed");
+      }
+    }
+    function onWSMessage(ev: MessageEvent) {
+      let m: { t?: string; [k: string]: unknown };
+      try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.t === "created") {
+        roomCode = String(m["code"] || "");
+        setOnlineStatus("Waiting for opponent...");
+        showRoomCode(roomCode);
+      } else if (m.t === "joined") {
+        roomCode = String(m["code"] || "");
+        setOnlineStatus("Joined! Starting...");
+        setTimeout(startOnlineBattle, 200);
+      } else if (m.t === "opponent" && (m as Record<string, unknown>)["joined"]) {
+        setOnlineStatus("Opponent joined! Starting...");
+        setTimeout(startOnlineBattle, 200);
+      } else if (m.t === "opponent" && (m as Record<string, unknown>)["left"]) {
+        if (state === "playing") {
+          netSendGameOver(onlineRole === "host" ? "p1" : "p2");
+          endGame(onlineRole === "host" ? "p1" : "p2");
+        } else {
+          setOnlineStatus("Opponent left");
+        }
+      } else if (m.t === "err") {
+        setOnlineStatus(String(m["m"] || "Error"));
+      } else if (m.t === "state" && onlineRole === "client") {
+        applyNetState(m as NetState);
+      } else if (m.t === "input" && onlineRole === "host") {
+        const x = Number((m as Record<string, unknown>)["x"]);
+        if (!Number.isNaN(x)) netRemoteInput.x = Math.max(0, Math.min(1, x));
+        netRemoteInput.shoot = !!(m as Record<string, unknown>)["s"];
+      } else if (m.t === "evt") {
+        const k = (m as Record<string, unknown>)["k"];
+        if (k === "gameover" && state === "playing") {
+          const w = (m as Record<string, unknown>)["w"];
+          endGame(w === "p1" || w === "p2" || w === "draw" ? w : undefined);
+        }
+      }
+    }
+    function onWSClose() {
+      if (onlineRole !== "none") {
+        if (state === "playing") {
+          endGame(onlineRole === "host" ? "p1" : "p2");
+        }
+        const ovOpen = !document.getElementById("onlineOv")?.classList.contains("hidden");
+        if (ovOpen) setOnlineStatus("Disconnected");
+        teardownWS();
+      }
+    }
+    type NetState = {
+      t?: string;
+      p1?: { x: number; y: number; l: number; s: number; sh: number; tr: number; r: number; i: number };
+      p2?: { x: number; y: number; l: number; s: number; sh: number; tr: number; r: number; i: number };
+      b?: number[][]; e?: number[][]; pu?: number[][];
+      lv?: number; sk?: number;
+    };
+    function sendHostState(now: number) {
+      if (onlineRole !== "host" || !ws || ws.readyState !== ws.OPEN || !p1 || !p2) return;
+      if (now - lastStateSend < 33) return;
+      lastStateSend = now;
+      const sp1 = { x: p1.x, y: p1.y, l: p1.lives, s: p1.score, sh: p1.shield, tr: p1.triple, r: p1.rapid, i: p1.inv };
+      const sp2 = { x: p2.x, y: p2.y, l: p2.lives, s: p2.score, sh: p2.shield, tr: p2.triple, r: p2.rapid, i: p2.inv };
+      const b = bullets.slice(0, 80).map((bb) => [Math.round(bb.x), Math.round(bb.y), bb.vy, bb.owner === "p1" ? 0 : 1]);
+      const e = enemies.slice(0, 40).map((ee) => [ee.type === "asteroid" ? 0 : 1, Math.round(ee.x), Math.round(ee.y), Math.round(ee.w), Math.round(ee.h), +ee.rot.toFixed(2), ee.hp, ee.poly ? ee.poly.length : 0]);
+      const pu = powerups.slice(0, 12).map((p) => [Math.round(p.x), Math.round(p.y), ["rapid","triple","shield"].indexOf(p.type), +p.t.toFixed(2)]);
+      try { ws.send(JSON.stringify({ t: "state", p1: sp1, p2: sp2, b, e, pu, lv: level, sk: shake })); } catch {}
+    }
+    function sendClientInput(now: number) {
+      if (onlineRole !== "client" || !ws || ws.readyState !== ws.OPEN) return;
+      if (now - lastInputSend < 40) return;
+      lastInputSend = now;
+      try { ws.send(JSON.stringify({ t: "input", x: netLocalInput.x, s: netLocalInput.shoot })); } catch {}
+    }
+    function netSendGameOver(winner: "p1" | "p2" | "draw") {
+      if (onlineRole === "none" || !ws || ws.readyState !== ws.OPEN) return;
+      try { ws.send(JSON.stringify({ t: "evt", k: "gameover", w: winner })); } catch {}
+    }
+    function applyNetState(m: NetState) {
+      if (!p1 || !p2) return;
+      if (m.p1) { p1.x = m.p1.x; p1.y = m.p1.y; p1.lives = m.p1.l; p1.score = m.p1.s; p1.shield = m.p1.sh; p1.triple = m.p1.tr; p1.rapid = m.p1.r; p1.inv = m.p1.i; }
+      if (m.p2) { p2.x = m.p2.x; p2.y = m.p2.y; p2.lives = m.p2.l; p2.score = m.p2.s; p2.shield = m.p2.sh; p2.triple = m.p2.tr; p2.rapid = m.p2.r; p2.inv = m.p2.i; }
+      bullets = (m.b || []).map((a) => ({ x: a[0], y: a[1], vx: 0, vy: a[2], w: 4, h: 18, owner: a[3] === 0 ? "p1" : "p2" } as Bullet));
+      enemies = (m.e || []).map((a) => ({ type: a[0] === 0 ? "asteroid" : "alien", x: a[1], y: a[2], w: a[3], h: a[4], vx: 0, vy: 0, hp: a[6], rot: a[5], rs: 0, phase: 0, wob: 0, pts: 0, poly: a[7] ? new Array(a[7]).fill(1) : null } as Enemy));
+      powerups = (m.pu || []).map((a) => ({ x: a[0], y: a[1], vx: 0, vy: 0, w: 28, h: 28, type: ["rapid","triple","shield"][a[2]] || "rapid", t: a[3] } as Powerup));
+      level = m.lv || 1;
+      if (typeof m.sk === "number") shake = Math.max(shake, m.sk);
+      updateBattleHUD();
+    }
+
     function togglePause() {
       if (state === "playing") { state = "paused"; pausedOverlay.classList.remove("hidden"); }
       else if (state === "paused") { state = "playing"; pausedOverlay.classList.add("hidden"); }
@@ -418,10 +601,12 @@ export default function NeonArcadeGame() {
       startOverlay.classList.remove("hidden");
       soloHUD.style.display = "";
       battleHUD.style.display = "none";
+      teardownWS();
       updateCreditsUI();
     }
 
     function endGame(winner?: "p1" | "p2" | "draw") {
+      if (state === "gameover") return;
       state = "gameover";
       const totalScore = (p1?.score || 0) + (gameMode === "battle" ? (p2?.score || 0) : 0);
       const earned = Math.floor(totalScore / 10);
@@ -539,8 +724,20 @@ export default function NeonArcadeGame() {
     function update(dt: number) {
       if (state !== "playing") return;
       dt = Math.min(dt, 0.033);
-      if (gameMode === "solo") updateSolo(dt);
-      else updateBattle(dt);
+      const now = performance.now();
+      if (onlineRole === "client" && gameMode === "battle") {
+        // client: don't simulate, just send input & decay particles/shake
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i]; p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        sendClientInput(now);
+      } else if (gameMode === "solo") {
+        updateSolo(dt);
+      } else {
+        updateBattle(dt);
+        if (onlineRole === "host") sendHostState(now);
+      }
       if (shake > 0) shake *= 0.88;
     }
 
@@ -617,10 +814,25 @@ export default function NeonArcadeGame() {
       gridOffset = (gridOffset + dt * 20) % 40;
 
       movePlayer(p1, keys["KeyA"], keys["KeyD"], touchP1, dt);
-      movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], touchP2, dt);
+      if (onlineRole === "host") {
+        const tx = netRemoteInput.x * W - p2.w / 2;
+        p2.targetX = Math.max(0, Math.min(W - p2.w, tx));
+        p2.x += (p2.targetX - p2.x) * 0.32;
+        p2.cd -= dt;
+        p2.rapid = Math.max(0, p2.rapid - dt);
+        p2.triple = Math.max(0, p2.triple - dt);
+        p2.shield = Math.max(0, p2.shield - dt);
+        p2.inv = Math.max(0, p2.inv - dt);
+      } else {
+        movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], touchP2, dt);
+      }
 
       if ((keys["Space"] || p1.justShot) && p1.cd <= 0) { shootPlayer(p1, "p1"); p1.justShot = false; }
-      if ((keys["Enter"] || keys["ShiftRight"] || keys["ShiftLeft"] || p2.justShot) && p2.cd <= 0) { shootPlayer(p2, "p2"); p2.justShot = false; }
+      if (onlineRole === "host") {
+        if (netRemoteInput.shoot && p2.cd <= 0) { shootPlayer(p2, "p2"); }
+      } else {
+        if ((keys["Enter"] || keys["ShiftRight"] || keys["ShiftLeft"] || p2.justShot) && p2.cd <= 0) { shootPlayer(p2, "p2"); p2.justShot = false; }
+      }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i]; b.x += b.vx * dt; b.y += b.vy * dt;
@@ -706,9 +918,9 @@ export default function NeonArcadeGame() {
       if (kills >= 12 + level * 3) { level++; kills = 0; updateBattleHUD(); explode(W / 2, H / 2, "#fff", 40); }
 
       const p1Dead = p1.lives <= 0, p2Dead = p2.lives <= 0;
-      if (p1Dead && p2Dead) { endGame("draw"); return; }
-      if (p1Dead) { endGame("p2"); return; }
-      if (p2Dead) { endGame("p1"); return; }
+      if (p1Dead && p2Dead) { netSendGameOver("draw"); endGame("draw"); return; }
+      if (p1Dead) { netSendGameOver("p2"); endGame("p2"); return; }
+      if (p2Dead) { netSendGameOver("p1"); endGame("p1"); return; }
     }
 
     function drawBg() {
@@ -912,6 +1124,29 @@ export default function NeonArcadeGame() {
     $("pauseBtn")?.addEventListener("click", togglePause);
     $("paused")?.addEventListener("click", togglePause);
     $("musicBtn")?.addEventListener("click", toggleMusic);
+    document.getElementById("onlineBtn")?.addEventListener("click", openOnlineMenu);
+    document.getElementById("onlineHostBtn")?.addEventListener("click", () => { hostGame(); });
+    document.getElementById("onlineJoinBtn")?.addEventListener("click", () => {
+      const inp = document.getElementById("onlineCodeInput") as HTMLInputElement | null;
+      joinGame((inp?.value || "").trim().toUpperCase());
+    });
+    document.getElementById("onlineBackBtn")?.addEventListener("click", closeOnlineMenu);
+    // Capture client local input for online mode
+    canvas.addEventListener("pointermove", (e) => {
+      if (onlineRole !== "client") return;
+      const r = canvas.getBoundingClientRect();
+      netLocalInput.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    });
+    canvas.addEventListener("pointerdown", (e) => {
+      if (onlineRole !== "client") return;
+      const r = canvas.getBoundingClientRect();
+      netLocalInput.x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      netLocalInput.shoot = true;
+    });
+    // Auto-fire enabled for online client (constant shoot pressed)
+    const onlineAutoFireInterval = window.setInterval(() => {
+      if (onlineRole === "client" && state === "playing") netLocalInput.shoot = true;
+    }, 100);
     function syncAuto(v: boolean) {
       autoFire = v; savedAuto = v; localStorage.setItem("neonAuto", v ? "on" : "off");
       const a1 = document.getElementById("autofire") as HTMLInputElement | null;
@@ -943,6 +1178,9 @@ export default function NeonArcadeGame() {
 
     return () => {
       cancelAnimationFrame(animFrameId);
+      clearInterval(onlineAutoFireInterval);
+      teardownWS();
+      stopMusic();
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
