@@ -114,8 +114,14 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 </div>
 <div id="shipSelect" class="overlay hidden">
   <h1 class="neon-title" style="font-size:clamp(20px,7vw,46px)">SHIP HANGAR</h1>
-  <div class="high"><span class="cred">CREDITS: <span id="crHangar">0</span></span></div>
+  <div class="high"><span class="cred">CREDITS: <span id="crHangar">0</span></span> &nbsp;|&nbsp; <span style="color:#8ff;">OWNED <span id="ownedCount">1</span></span></div>
   <div id="shipsGrid" class="ships-grid"></div>
+  <div id="hangarPager" style="display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:9px;color:#8ff;">
+    <button id="pgPrev" class="nbtn" style="font-size:9px;padding:8px 12px;min-height:36px;">&#9664; PREV</button>
+    <span id="pgLabel" style="min-width:90px;text-align:center;">PAGE 1 &middot; &#8734;</span>
+    <button id="pgNext" class="nbtn" style="font-size:9px;padding:8px 12px;min-height:36px;">NEXT &#9654;</button>
+    <button id="pgMine" class="nbtn nbtn-g" style="font-size:8px;padding:8px 10px;min-height:36px;">MY TIER</button>
+  </div>
   <button id="hangarBackBtn" class="nbtn" style="margin-top:14px">&#9664; BACK</button>
 </div>
 <div id="onlineOv" class="overlay hidden">
@@ -247,7 +253,25 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     {id:'voidking',name:'VOID KING',cost:99000,speed:770,cdMul:0.21,shape:'ring',color:'#9d00ff'},
     {id:'omega',name:'OMEGA-X',cost:120000,speed:780,cdMul:0.20,shape:'blade',color:'#ff00ff'}
   ];
-  function getShip(id){ for(var i=0;i<SHIPS.length;i++) if(SHIPS[i].id===id) return SHIPS[i]; return SHIPS[0]; }
+  // Procedural ship generator extends the named SHIPS list to infinity.
+  var SHIP_SHAPES_GEN=['arrow','dart','wing','diamond','phoenix','cross','hex','ring','blade'];
+  var SHIP_PAL_GEN=['#00ffff','#ff66cc','#ffaa00','#9966ff','#ffdd33','#ff5555','#33ff99','#cc44ff','#22ffee','#88ddff','#ff44aa','#5577ff','#ff7700','#bbff44','#44eeff','#ffcc55','#9933ff','#ff99cc','#7fffd4','#ff8800','#33ddff','#bb88ff','#7733ff','#ffaa55','#ff66ff','#66ffcc','#aa55ff','#ffcc00','#ff2222','#aa00ff','#ffaaff','#ff3300','#ffffff','#ffd700','#1e90ff','#ff88ff','#88ffcc','#ff5599','#ccaaff','#9d00ff','#ff00ff'];
+  var SHIP_PRE=['NOVA','RIFT','VEIL','CORE','PYRO','ION','HALO','CRUX','VEX','HEX','LUX','OMNI','ARC','XEN','VORT','APEX','LATH','MORN','VULC','ASTR','ZEN','TYR','LUMEN','GRAV','XAR','QUASR','REIGN','GAUSS','HYDRA','GLYPH','RUNE','PRIME','ULTRA','HYPER','VANTA','SAGA','ZENITH','ORB','CHRON','TANGO','PROXY','MERC','SOL','ASTRA','VEGA','PROCYON','ALTAIR','RIGEL','SIRIUS','POLARIS','BETA','GAMMA','DELTA','THETA','KAPPA','OMICRON','SIGMA-X','TAU','PHI','PSI','OMEGA-Z'];
+  function _shHash(n,m){ var x=(n|0)*2654435761; x=(x^(x>>>13))*1664525+1013904223; return Math.abs(x|0)%m; }
+  function buildShip(i){
+    if(i<SHIPS.length) return SHIPS[i];
+    var t=i-SHIPS.length+1;
+    var cost=120000+Math.floor(t*15000+t*t*1500);
+    var speed=Math.min(900,780+Math.floor(t*1.5));
+    var cdMul=Math.max(0.10,0.20-t*0.003);
+    return {id:'s_'+i,name:SHIP_PRE[_shHash(i+1,SHIP_PRE.length)]+'-'+(_shHash(i*7+3,9000)+1000),cost:cost,speed:speed,cdMul:+cdMul.toFixed(3),shape:SHIP_SHAPES_GEN[_shHash(i+5,SHIP_SHAPES_GEN.length)],color:SHIP_PAL_GEN[_shHash(i*3+11,SHIP_PAL_GEN.length)]};
+  }
+  function shipIndexOfId(id){
+    if(typeof id==='string'&&/^s_\d+$/.test(id)){ var n=parseInt(id.slice(2),10); if(n>=0&&n<1000000) return n; }
+    for(var i=0;i<SHIPS.length;i++) if(SHIPS[i].id===id) return i;
+    return -1;
+  }
+  function getShip(id){ var i=shipIndexOfId(id); return i>=0?buildShip(i):SHIPS[0]; }
   function drawShipShape(c,w,h,color,shape){
     c.fillStyle=color;c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();
     if(shape==='wing'){
@@ -322,10 +346,13 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   }
   function updateCreditsUI(){ crStart.textContent=String(credits); crHangar.textContent=String(credits); }
 
+  var HANGAR_PAGE_SIZE=12, hangarPage=0;
   function renderShipsGrid(){
     shipsGridEl.innerHTML='';
-    for(var i=0;i<SHIPS.length;i++){
-      (function(ship){
+    var start=hangarPage*HANGAR_PAGE_SIZE;
+    for(var i=start;i<start+HANGAR_PAGE_SIZE;i++){
+      (function(idx){
+        var ship=buildShip(idx);
         var owned=ownedShips.indexOf(ship.id)>=0, selected=currentShipId===ship.id;
         var card=document.createElement('div');
         card.className='ship-card'+(selected?' selected':'');
@@ -336,19 +363,29 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
         var stats=document.createElement('div'); stats.className='ss';
         stats.innerHTML='SPD '+ship.speed+'<br>RATE '+Math.round(100/ship.cdMul)+'%';
         var cost=document.createElement('div'); cost.className='sc';
-        cost.textContent=ship.cost===0?'FREE':ship.cost+' CR';
+        cost.textContent=ship.cost===0?'FREE':(ship.cost>=1000?(Math.round(ship.cost/100)/10)+'K':ship.cost)+' CR';
         cost.style.color=owned?'#00ff88':credits>=ship.cost?'#ffdd33':'#ff5555';
         var btn=document.createElement('button'); btn.className='sb';
         if(selected){ btn.textContent='EQUIPPED'; btn.className='sb eq'; btn.disabled=true; }
         else if(owned){ btn.textContent='SELECT'; btn.onclick=function(){ currentShipId=ship.id; saveProgress(); renderShipsGrid(); }; }
-        else if(credits>=ship.cost){ btn.textContent='BUY '+ship.cost; btn.onclick=function(){ if(credits>=ship.cost&&ownedShips.indexOf(ship.id)<0){ credits-=ship.cost; ownedShips.push(ship.id); currentShipId=ship.id; saveProgress(); updateCreditsUI(); renderShipsGrid(); playPower(); } }; }
-        else { btn.textContent='\uD83D\uDD12 NEED '+(ship.cost-credits); btn.className='sb no'; btn.style.opacity='.85'; btn.onclick=function(){ shipSelOv.classList.add('hidden'); openStore(); }; }
+        else if(credits>=ship.cost){ btn.textContent='BUY'; btn.onclick=function(){ if(credits>=ship.cost&&ownedShips.indexOf(ship.id)<0){ credits-=ship.cost; ownedShips.push(ship.id); currentShipId=ship.id; saveProgress(); updateCreditsUI(); renderShipsGrid(); playPower(); } }; }
+        else { btn.textContent='\uD83D\uDD12 LOCKED'; btn.className='sb no'; btn.style.opacity='.85'; btn.onclick=function(){ shipSelOv.classList.add('hidden'); openStore(); }; }
         card.appendChild(cv); card.appendChild(name); card.appendChild(cost); card.appendChild(stats); card.appendChild(btn);
         shipsGridEl.appendChild(card);
-      })(SHIPS[i]);
+      })(i);
     }
+    var pgL=$('pgLabel'); if(pgL) pgL.innerHTML='PAGE '+(hangarPage+1)+' &middot; &#8734;';
+    var pgP=$('pgPrev'); if(pgP){ pgP.disabled=hangarPage<=0; pgP.style.opacity=hangarPage<=0?'.4':''; }
+    var oc=$('ownedCount'); if(oc) oc.textContent=String(ownedShips.length);
   }
-  function openHangar(){ startOv.classList.add('hidden'); shipSelOv.classList.remove('hidden'); updateCreditsUI(); renderShipsGrid(); }
+  function jumpToMyTier(){
+    // Find page that contains the current ship; fall back to highest owned ship index.
+    var i=shipIndexOfId(currentShipId);
+    if(i<0){ i=0; for(var k=0;k<ownedShips.length;k++){ var idx=shipIndexOfId(ownedShips[k]); if(idx>i) i=idx; } }
+    hangarPage=Math.floor(i/HANGAR_PAGE_SIZE);
+    renderShipsGrid();
+  }
+  function openHangar(){ startOv.classList.add('hidden'); shipSelOv.classList.remove('hidden'); updateCreditsUI(); jumpToMyTier(); }
   function closeHangar(){ shipSelOv.classList.add('hidden'); startOv.classList.remove('hidden'); updateCreditsUI(); }
 
   function resize(){
@@ -612,7 +649,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     }
     for(var i=particles.length-1;i>=0;i--){ var p=particles[i]; p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=80*dt; if(p.life<=0) particles.splice(i,1); }
     if(particles.length>400) particles.splice(0,particles.length-400);
-    if(kills>=16+level*4){ level++;kills=0;updateSoloHUD();explode(W/2,H*.3,'#fff',30); }
+    if(kills>=16+level*4){ level++;kills=0;updateSoloHUD();explode(W/2,H*.3,'#fff',30); if(level%5===0) spawnBoss(); }
     updatePowerBar(p1);
   }
   function updateBattle(dt){
@@ -683,7 +720,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(particles.length>500) particles.splice(0,particles.length-500);
     if(kills>=12+level*3){
       level++;kills=0;updateBattleHUD();explode(W/2,H/2,'#fff',40);
-      if(level===5||level===10||level===15||level===20) spawnBoss();
+      if(level%5===0) spawnBoss();
     }
     var p1d=p1.lives<=0, p2d=p2.lives<=0;
     if(p1d&&p2d){
@@ -827,6 +864,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   $('battleBtn').addEventListener('click',startBattle);
   $('hangarBtn').addEventListener('click',openHangar);
   $('hangarBackBtn').addEventListener('click',closeHangar);
+  $('pgPrev').addEventListener('click',function(){ if(hangarPage>0){ hangarPage--; renderShipsGrid(); } });
+  $('pgNext').addEventListener('click',function(){ hangarPage++; renderShipsGrid(); });
+  $('pgMine').addEventListener('click',jumpToMyTier);
   $('restartBtn').addEventListener('click',function(){
     if(onlineRole){
       if(ws&&ws.readyState===1){

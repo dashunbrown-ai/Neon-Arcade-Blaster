@@ -98,8 +98,16 @@ function App() {
         </h1>
         <div className="high">
           CREDITS: <span id="creditsHangar" style={{ color: "#ffdd33" }}>0</span>
+          {" | "}
+          <span style={{ color: "#8ff" }}>OWNED <span id="ownedCount">1</span></span>
         </div>
         <div id="shipsGrid" className="ships-grid"></div>
+        <div id="hangarPager" style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 12, fontSize: 11, color: "#8ff" }}>
+          <button id="pgPrev" className="neon-btn" style={{ fontSize: 11, padding: "8px 14px" }}>◀ PREV</button>
+          <span id="pgLabel" style={{ minWidth: 110, textAlign: "center" }}>PAGE 1 · ∞</span>
+          <button id="pgNext" className="neon-btn" style={{ fontSize: 11, padding: "8px 14px" }}>NEXT ▶</button>
+          <button id="pgMine" className="neon-btn" style={{ fontSize: 10, padding: "8px 12px", borderColor: "#00ff88", color: "#00ff88" }}>MY TIER</button>
+        </div>
         <button id="hangarBackBtn" className="neon-btn" style={{ marginTop: 16 }}>
           ◀ BACK
         </button>

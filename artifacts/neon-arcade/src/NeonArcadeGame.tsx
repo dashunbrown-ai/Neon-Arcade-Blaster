@@ -78,7 +78,24 @@ const SHIPS: Ship[] = [
   { id: "omega",       name: "OMEGA-X",      cost: 120000, speed: 780, cdMul: 0.20, shape: "blade",   color: "#ff00ff" },
 ];
 
-function getShip(id: string): Ship { return SHIPS.find(s => s.id === id) || SHIPS[0]; }
+const SHIP_SHAPES_GEN = ["arrow","dart","wing","diamond","phoenix","cross","hex","ring","blade"];
+const SHIP_PAL_GEN = ["#00ffff","#ff66cc","#ffaa00","#9966ff","#ffdd33","#ff5555","#33ff99","#cc44ff","#22ffee","#88ddff","#ff44aa","#5577ff","#ff7700","#bbff44","#44eeff","#ffcc55","#9933ff","#ff99cc","#7fffd4","#ff8800","#33ddff","#bb88ff","#7733ff","#ffaa55","#ff66ff","#66ffcc","#aa55ff","#ffcc00","#ff2222","#aa00ff","#ffaaff","#ff3300","#ffffff","#ffd700","#1e90ff","#ff88ff","#88ffcc","#ff5599","#ccaaff","#9d00ff","#ff00ff"];
+const SHIP_PRE = ["NOVA","RIFT","VEIL","CORE","PYRO","ION","HALO","CRUX","VEX","HEX","LUX","OMNI","ARC","XEN","VORT","APEX","LATH","MORN","VULC","ASTR","ZEN","TYR","LUMEN","GRAV","XAR","QUASR","REIGN","GAUSS","HYDRA","GLYPH","RUNE","PRIME","ULTRA","HYPER","VANTA","SAGA","ZENITH","ORB","CHRON","TANGO","PROXY","MERC","SOL","ASTRA","VEGA","PROCYON","ALTAIR","RIGEL","SIRIUS","POLARIS","BETA","GAMMA","DELTA","THETA","KAPPA","OMICRON","SIGMA-X","TAU","PHI","PSI","OMEGA-Z"];
+function _shHash(n: number, m: number): number { let x = (n | 0) * 2654435761; x = (x ^ (x >>> 13)) * 1664525 + 1013904223; return Math.abs(x | 0) % m; }
+function buildShip(i: number): Ship {
+  if (i < SHIPS.length) return SHIPS[i];
+  const t = i - SHIPS.length + 1;
+  const cost = 120000 + Math.floor(t * 15000 + t * t * 1500);
+  const speed = Math.min(900, 780 + Math.floor(t * 1.5));
+  const cdMul = Math.max(0.10, 0.20 - t * 0.003);
+  return { id: "s_" + i, name: SHIP_PRE[_shHash(i + 1, SHIP_PRE.length)] + "-" + (_shHash(i * 7 + 3, 9000) + 1000), cost, speed, cdMul: +cdMul.toFixed(3), shape: SHIP_SHAPES_GEN[_shHash(i + 5, SHIP_SHAPES_GEN.length)], color: SHIP_PAL_GEN[_shHash(i * 3 + 11, SHIP_PAL_GEN.length)] };
+}
+function shipIndexOfId(id: string): number {
+  if (typeof id === "string" && /^s_\d+$/.test(id)) { const n = parseInt(id.slice(2), 10); if (n >= 0 && n < 1_000_000) return n; }
+  for (let i = 0; i < SHIPS.length; i++) if (SHIPS[i].id === id) return i;
+  return -1;
+}
+function getShip(id: string): Ship { const i = shipIndexOfId(id); return i >= 0 ? buildShip(i) : SHIPS[0]; }
 
 function drawShipShape(ctx: CanvasRenderingContext2D, w: number, h: number, color: string, shape: string) {
   ctx.fillStyle = color; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
@@ -236,9 +253,19 @@ export default function NeonArcadeGame() {
       creditsHangar.textContent = String(credits);
     }
 
+    const HANGAR_PAGE_SIZE = 12;
+    let hangarPage = 0;
+    const pgPrev = $("pgPrev") as HTMLButtonElement | null;
+    const pgNext = $("pgNext") as HTMLButtonElement | null;
+    const pgMine = $("pgMine") as HTMLButtonElement | null;
+    const pgLabel = $("pgLabel");
+    const ownedCountEl = $("ownedCount");
+
     function renderShipsGrid() {
       shipsGridEl.innerHTML = "";
-      for (const ship of SHIPS) {
+      const start = hangarPage * HANGAR_PAGE_SIZE;
+      for (let i = start; i < start + HANGAR_PAGE_SIZE; i++) {
+        const ship = buildShip(i);
         const owned = ownedShips.includes(ship.id);
         const selected = currentShipId === ship.id;
         const card = document.createElement("div");
@@ -262,7 +289,7 @@ export default function NeonArcadeGame() {
 
         const cost = document.createElement("div");
         cost.className = "ship-cost";
-        cost.textContent = ship.cost === 0 ? "FREE" : `${ship.cost} CR`;
+        cost.textContent = ship.cost === 0 ? "FREE" : `${ship.cost >= 1000 ? (Math.round(ship.cost / 100) / 10) + "K" : ship.cost} CR`;
         cost.style.color = owned ? "#00ff88" : credits >= ship.cost ? "#ffdd33" : "#ff5555";
 
         const btn = document.createElement("button");
@@ -275,7 +302,7 @@ export default function NeonArcadeGame() {
           btn.textContent = "SELECT";
           btn.onclick = () => { currentShipId = ship.id; saveProgress(); renderShipsGrid(); };
         } else if (credits >= ship.cost) {
-          btn.textContent = `BUY ${ship.cost}`;
+          btn.textContent = "BUY";
           btn.onclick = () => {
             if (credits >= ship.cost && !ownedShips.includes(ship.id)) {
               credits -= ship.cost;
@@ -286,7 +313,7 @@ export default function NeonArcadeGame() {
             }
           };
         } else {
-          btn.textContent = `NEED ${ship.cost}`;
+          btn.textContent = "🔒 LOCKED";
           btn.classList.add("buy-cant");
           btn.disabled = true;
         }
@@ -298,9 +325,23 @@ export default function NeonArcadeGame() {
         card.appendChild(btn);
         shipsGridEl.appendChild(card);
       }
+      if (pgLabel) pgLabel.innerHTML = "PAGE " + (hangarPage + 1) + " &middot; &#8734;";
+      if (pgPrev) { pgPrev.disabled = hangarPage <= 0; pgPrev.style.opacity = hangarPage <= 0 ? "0.4" : ""; }
+      if (ownedCountEl) ownedCountEl.textContent = String(ownedShips.length);
     }
 
-    function openHangar() { startOverlay.classList.add("hidden"); shipSelectOverlay.classList.remove("hidden"); updateCreditsUI(); renderShipsGrid(); }
+    function jumpToMyTier() {
+      let i = shipIndexOfId(currentShipId);
+      if (i < 0) { i = 0; for (const sid of ownedShips) { const idx = shipIndexOfId(sid); if (idx > i) i = idx; } }
+      hangarPage = Math.floor(i / HANGAR_PAGE_SIZE);
+      renderShipsGrid();
+    }
+
+    pgPrev?.addEventListener("click", () => { if (hangarPage > 0) { hangarPage--; renderShipsGrid(); } });
+    pgNext?.addEventListener("click", () => { hangarPage++; renderShipsGrid(); });
+    pgMine?.addEventListener("click", jumpToMyTier);
+
+    function openHangar() { startOverlay.classList.add("hidden"); shipSelectOverlay.classList.remove("hidden"); updateCreditsUI(); jumpToMyTier(); }
     function closeHangar() { shipSelectOverlay.classList.add("hidden"); startOverlay.classList.remove("hidden"); updateCreditsUI(); }
 
     function resize() {
@@ -1001,7 +1042,7 @@ export default function NeonArcadeGame() {
       }
       if (particles.length > 400) particles.splice(0, particles.length - 400);
 
-      if (kills >= 16 + level * 4) { level++; kills = 0; updateSoloHUD(); explode(W / 2, H * 0.3, "#fff", 30); }
+      if (kills >= 16 + level * 4) { level++; kills = 0; updateSoloHUD(); explode(W / 2, H * 0.3, "#fff", 30); if (level % 5 === 0) spawnBoss(); }
       updatePowerBar(p1);
     }
 
@@ -1118,7 +1159,7 @@ export default function NeonArcadeGame() {
 
       if (kills >= 12 + level * 3) {
         level++; kills = 0; updateBattleHUD(); explode(W / 2, H / 2, "#fff", 40);
-        if (level === 5 || level === 10 || level === 15 || level === 20) spawnBoss();
+        if (level % 5 === 0) spawnBoss();
       }
 
       const p1Dead = p1.lives <= 0, p2Dead = p2.lives <= 0;
