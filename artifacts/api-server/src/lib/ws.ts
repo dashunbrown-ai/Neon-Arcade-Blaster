@@ -134,6 +134,10 @@ export function attachWS(server: HttpServer): void {
         // Only host may emit authoritative events (e.g. gameover)
         if (!sess.room || sess.role !== "host") return;
         send(sess.room.client, msg);
+      } else if (msg.t === "pause") {
+        if (!sess.room) return;
+        const peer = sess.role === "host" ? sess.room.client : sess.room.host;
+        send(peer, msg);
       } else if (msg.t === "ready") {
         if (!sess.room) return;
         const peer = sess.role === "host" ? sess.room.client : sess.room.host;

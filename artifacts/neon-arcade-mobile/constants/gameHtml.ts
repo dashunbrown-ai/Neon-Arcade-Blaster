@@ -204,7 +204,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     <button id="pinOkBtn" class="nbtn" style="min-height:44px;padding:10px 18px;">OK</button>
   </div>
 </div>
-<div id="paused" class="overlay hidden"><h1>PAUSED</h1><p>Tap background to Resume</p><button id="pausedMenuBtn" class="nbtn nbtn-m" style="margin-top:18px">MAIN MENU</button></div>
+<div id="paused" class="overlay hidden"><h1 id="pausedTitle">PAUSED</h1><p id="pausedSub">Tap background to Resume</p><button id="pausedMenuBtn" class="nbtn nbtn-m" style="margin-top:18px">MAIN MENU</button></div>
 <div id="gameover" class="overlay hidden">
   <h1>GAME OVER</h1>
   <div id="winnerText" class="winner-text"></div>
@@ -632,7 +632,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     s+='<span style="opacity:.22">'; for(var j=0;j<Math.max(0,MAX_LIVES-lives);j++) s+='&#9829;'; return s+'</span>';
   }
   var autoBarEl=$('autoBar');
-  function showHUD(mode){ soloHUD.style.display=mode==='solo'?'':'none'; battleHUD.style.display=mode==='battle'?'':'none'; if(autoBarEl) autoBarEl.style.display='flex'; }
+  function showHUD(mode){ soloHUD.style.display=mode==='solo'?'block':'none'; battleHUD.style.display=mode==='battle'?'block':'none'; if(autoBarEl) autoBarEl.style.display=mode==='solo'?'flex':'none'; }
   function updateSoloHUD(){ scoreEl.textContent=String(p1.score).padStart(6,'0'); levelEl.textContent='LVL '+level; livesEl.innerHTML=heartStr(p1.lives); hiStart.textContent=String(highScore); }
   function updateBattleHUD(){ p1ScoreEl.textContent=String(p1.score).padStart(6,'0'); p1LivesEl.innerHTML=heartStr(p1.lives); p2ScoreEl.textContent=String(p2.score).padStart(6,'0'); p2LivesEl.innerHTML=heartStr(p2.lives); arenaLevelEl.textContent='LVL '+level; }
 
@@ -667,9 +667,24 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     showHUD('battle'); updateBattleHUD(); showJoysticks(!onlineRole);
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
   }
-  function togglePause(){
-    if(state==='playing'){ state='paused'; pausedOv.classList.remove('hidden'); }
-    else if(state==='paused'){ state='playing'; pausedOv.classList.add('hidden'); }
+  function setPauseUI(paused, byOpponent){
+    var t=$('pausedTitle'), s=$('pausedSub');
+    if(paused){
+      if(t) t.textContent=byOpponent?'OPPONENT PAUSED':'PAUSED';
+      if(s) s.textContent=byOpponent?'Waiting for them to resume...':(onlineRole?'Tap background to Resume':'Tap background to Resume');
+      pausedOv.classList.remove('hidden');
+    } else {
+      pausedOv.classList.add('hidden');
+    }
+  }
+  function togglePause(fromRemote){
+    if(state==='playing'){
+      state='paused'; setPauseUI(true, !!fromRemote);
+      if(!fromRemote && onlineRole && ws && ws.readyState===1){ try{ ws.send(JSON.stringify({t:'pause',p:1})); }catch(e){} }
+    } else if(state==='paused'){
+      state='playing'; setPauseUI(false, false);
+      if(!fromRemote && onlineRole && ws && ws.readyState===1){ try{ ws.send(JSON.stringify({t:'pause',p:0})); }catch(e){} }
+    }
   }
   function returnToMenu(){
     if((state==='playing'||state==='paused')&&p1){
@@ -1273,6 +1288,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     else if(msg.t==='state'&&onlineRole==='client'){ applyNetState(msg); }
     else if(msg.t==='input'&&onlineRole==='host'){ if(typeof msg.x==='number') netRemoteInput.x=msg.x; netRemoteInput.shoot=!!msg.s; }
     else if(msg.t==='evt'&&msg.k==='gameover'&&onlineRole==='client'){ endGame(msg.w||null); }
+    else if(msg.t==='pause'&&onlineRole){ if(msg.p){ if(state==='playing'){ state='paused'; setPauseUI(true,true); } } else { if(state==='paused'){ state='playing'; setPauseUI(false,false); } } }
     else if(msg.t==='rematch'){ if(onlineRole){ onlineStatus.textContent='Rematch! Starting...'; startOnlineBattle(); } }
   }
   function startOnlineBattle(){
