@@ -44,12 +44,12 @@ function App() {
       <div
         id="netDbg"
         style={{
-          position: "fixed", left: 6, top: 6, zIndex: 50,
-          font: "10px monospace", color: "#00ff88", background: "rgba(0,0,0,0.6)",
-          padding: "3px 6px", borderRadius: 4, border: "1px solid #00ff88",
-          display: "none", pointerEvents: "none", lineHeight: 1.3,
+          position: "fixed", left: 4, top: 4, zIndex: 9999,
+          font: "11px monospace", color: "#00ff88", background: "rgba(0,0,0,0.85)",
+          padding: "4px 7px", borderRadius: 4, border: "1px solid #00ff88",
+          pointerEvents: "none", lineHeight: 1.3,
         }}
-      ></div>
+      >WEB boot...</div>
 
       <div id="start" className="overlay">
         <h1 className="neon-title">

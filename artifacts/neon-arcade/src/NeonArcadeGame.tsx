@@ -266,11 +266,11 @@ export default function NeonArcadeGame() {
     function updateNetDbg() {
       const el = document.getElementById("netDbg");
       if (!el) return;
-      if (onlineRole === "none") { el.style.display = "none"; return; }
       el.style.display = "block";
       const wsState = !ws ? "NULL" : ws.readyState === ws.OPEN ? "OPEN" : ws.readyState === ws.CONNECTING ? "CONN" : ws.readyState === ws.CLOSING ? "CLOSING" : "CLOSED";
       const sinceRecv = lastRecvAt ? Math.floor((performance.now() - lastRecvAt) / 100) / 10 : -1;
-      el.textContent = `${onlineRole.toUpperCase()} ${wsState} TX:${netSentCount} RX:${netRecvCount} age:${sinceRecv}s`;
+      const r = onlineRole === "none" ? "OFF" : onlineRole.toUpperCase();
+      el.textContent = `WEB ${r} ${wsState} S:${state} TX:${netSentCount} RX:${netRecvCount} age:${sinceRecv}s`;
     }
     setInterval(updateNetDbg, 250);
 

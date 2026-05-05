@@ -89,7 +89,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 </div>
 <div id="pauseBtn">&#9208;</div>
 <div id="musicBtn">&#9834;</div>
-<div id="netDbg" style="position:fixed;left:6px;top:6px;z-index:50;font:10px monospace;color:#0f8;background:rgba(0,0,0,.6);padding:3px 6px;border-radius:4px;border:1px solid #0f8;display:none;pointer-events:none;line-height:1.3"></div>
+<div id="netDbg" style="position:fixed;left:4px;top:4px;z-index:9999;font:11px monospace;color:#0f8;background:rgba(0,0,0,.85);padding:4px 7px;border-radius:4px;border:1px solid #0f8;pointer-events:none;line-height:1.3">MOB boot...</div>
 <div id="start" class="overlay">
   <h1 class="neon-title">NEON<br>ARCADE<br>BLASTER</h1>
   <div class="high">HIGH <span id="hiStart">0</span> &nbsp;|&nbsp; <span class="cred">CREDITS <span id="crStart">0</span></span></div>
@@ -182,12 +182,12 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var netSentCount=0, netRecvCount=0, lastRecvAt=0;
   function updateNetDbg(){
     var el=document.getElementById('netDbg'); if(!el) return;
-    if(!onlineRole){ el.style.display='none'; return; }
     el.style.display='block';
     var rs=ws?ws.readyState:-1;
     var s=rs===1?'OPEN':rs===0?'CONN':rs===2?'CLOSING':rs===3?'CLOSED':'NULL';
     var age=lastRecvAt?Math.floor((Date.now()-lastRecvAt)/100)/10:-1;
-    el.textContent=onlineRole.toUpperCase()+' '+s+' TX:'+netSentCount+' RX:'+netRecvCount+' age:'+age+'s';
+    var r=onlineRole?onlineRole.toUpperCase():'OFF';
+    el.textContent='MOB '+r+' '+s+' S:'+state+' TX:'+netSentCount+' RX:'+netRecvCount+' age:'+age+'s';
   }
   setInterval(updateNetDbg,250);
   var onlineOv=null, onlineRoomBox=null, onlineRoomCode=null, onlineStatus=null, onlineMain=null, onlineCodeInput=null;
