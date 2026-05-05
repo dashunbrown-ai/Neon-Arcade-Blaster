@@ -143,6 +143,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <h1 class="neon-title" style="font-size:clamp(20px,7vw,46px)">SETTINGS</h1>
   <div style="display:flex;flex-direction:column;gap:14px;margin-top:18px;width:min(340px,90vw);">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#9834; MUSIC</span><button id="setMusicBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">ON</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128266; SOUND FX</span><button id="setSoundBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">ON</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128244; VIBRATION</span><button id="setVibrateBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">ON</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128299; AUTO-FIRE</span><button id="setAutoBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">OFF</button></div>
     <button id="resetProgressBtn" class="nbtn" style="margin-top:8px;border-color:#ff5555;color:#ff5555;box-shadow:0 0 14px rgba(255,85,85,.5),inset 0 0 14px rgba(255,85,85,.12);text-shadow:0 0 6px #ff5555;font-size:9px;">&#9888; RESET PROGRESS</button>
@@ -273,6 +274,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var musicOn=localStorage.getItem('neonMusic')!=='off';
   var savedAuto=localStorage.getItem('neonAuto')==='on';
   var vibrateOn=localStorage.getItem('neonVibrate')!=='off';
+  var soundOn=localStorage.getItem('neonSound')!=='off';
   var musicTimeoutId=null;
   var ownedShips=JSON.parse(localStorage.getItem('neonOwnedShips')||'["viper"]');
   var currentShipId=localStorage.getItem('neonCurrentShip')||'viper';
@@ -333,6 +335,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   }
   function initAudio(){ if(audioCtx) return; try{ audioCtx=new(window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
   function beep(freq,freq2,dur,type,vol){
+    if(!soundOn) return;
     if(!audioCtx) return;
     try{
       var o=audioCtx.createOscillator(),g=audioCtx.createGain();
@@ -935,14 +938,15 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   $('paused').addEventListener('click',togglePause);
   $('pausedMenuBtn').addEventListener('click',function(e){ e.stopPropagation(); returnToMenu(); });
 
-  var settingsOv=$('settings'), setMusicBtn=$('setMusicBtn'), setVibrateBtn=$('setVibrateBtn'), setAutoBtn=$('setAutoBtn'), resetMsg=$('resetMsg');
+  var settingsOv=$('settings'), setMusicBtn=$('setMusicBtn'), setSoundBtn=$('setSoundBtn'), setVibrateBtn=$('setVibrateBtn'), setAutoBtn=$('setAutoBtn'), resetMsg=$('resetMsg');
   function styleToggle(btn,on){ btn.textContent=on?'ON':'OFF'; btn.style.borderColor=on?'#00ff88':'#ff5555'; btn.style.color=on?'#00ff88':'#ff5555'; btn.style.textShadow=on?'0 0 6px #00ff88':'0 0 6px #ff5555'; btn.style.boxShadow=on?'0 0 14px rgba(0,255,136,.5)':'0 0 14px rgba(255,85,85,.4)'; }
-  function refreshSettingsUI(){ styleToggle(setMusicBtn,musicOn); styleToggle(setVibrateBtn,vibrateOn); styleToggle(setAutoBtn,savedAuto); }
+  function refreshSettingsUI(){ styleToggle(setMusicBtn,musicOn); styleToggle(setSoundBtn,soundOn); styleToggle(setVibrateBtn,vibrateOn); styleToggle(setAutoBtn,savedAuto); }
   function openSettings(){ startOv.classList.add('hidden'); settingsOv.classList.remove('hidden'); resetMsg.textContent=''; refreshSettingsUI(); }
   function closeSettings(){ settingsOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
   $('settingsBtn').addEventListener('click',openSettings);
   $('settingsBackBtn').addEventListener('click',closeSettings);
   setMusicBtn.addEventListener('click',function(){ toggleMusic(); refreshSettingsUI(); });
+  setSoundBtn.addEventListener('click',function(){ soundOn=!soundOn; localStorage.setItem('neonSound',soundOn?'on':'off'); if(soundOn) playLaser(); refreshSettingsUI(); });
   setVibrateBtn.addEventListener('click',function(){ vibrateOn=!vibrateOn; localStorage.setItem('neonVibrate',vibrateOn?'on':'off'); if(vibrateOn) vibrate(30); refreshSettingsUI(); });
   setAutoBtn.addEventListener('click',function(){ var v=!savedAuto; autoFire=v; savedAuto=v; localStorage.setItem('neonAuto',v?'on':'off'); var a1=$('autofire'),a2=$('autoStart'); if(a1) a1.checked=v; if(a2) a2.checked=v; refreshSettingsUI(); });
   $('resetProgressBtn').addEventListener('click',function(){

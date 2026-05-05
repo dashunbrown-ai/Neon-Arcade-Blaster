@@ -154,6 +154,10 @@ function App() {
             <button id="setMusicBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 16px", minWidth: 80 }}>ON</button>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <span style={{ color: "#aef", fontSize: 11 }}>🔊 SOUND FX</span>
+            <button id="setSoundBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 16px", minWidth: 80 }}>ON</button>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
             <span style={{ color: "#aef", fontSize: 11 }}>📳 VIBRATION</span>
             <button id="setVibrateBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 16px", minWidth: 80 }}>ON</button>
           </div>

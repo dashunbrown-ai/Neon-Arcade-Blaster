@@ -204,6 +204,7 @@ export default function NeonArcadeGame() {
     let musicOn = localStorage.getItem("neonMusic") !== "off";
     let savedAuto = localStorage.getItem("neonAuto") === "on";
     let vibrateOn = localStorage.getItem("neonVibrate") !== "off";
+    let soundOn = localStorage.getItem("neonSound") !== "off";
     let musicTimeoutId: number | null = null;
     let ownedShips: string[] = JSON.parse(localStorage.getItem("neonOwnedShips") || '["viper"]');
     let currentShipId = localStorage.getItem("neonCurrentShip") || "viper";
@@ -325,6 +326,7 @@ export default function NeonArcadeGame() {
     }
 
     function beep({ freq = 440, freq2 = null as number | null, dur = 0.08, type = "square" as OscillatorType, vol = 0.12 }) {
+      if (!soundOn) return;
       if (!audioCtx) return;
       try {
         const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -1394,6 +1396,7 @@ export default function NeonArcadeGame() {
 
     const settingsOverlay = $("settings");
     const setMusicBtn = $("setMusicBtn");
+    const setSoundBtn = $("setSoundBtn");
     const setVibrateBtn = $("setVibrateBtn");
     const setAutoBtn = $("setAutoBtn");
     const resetMsg = $("resetMsg");
@@ -1406,6 +1409,7 @@ export default function NeonArcadeGame() {
     }
     function refreshSettingsUI() {
       styleToggle(setMusicBtn, musicOn);
+      styleToggle(setSoundBtn, soundOn);
       styleToggle(setVibrateBtn, vibrateOn);
       styleToggle(setAutoBtn, savedAuto);
     }
@@ -1414,6 +1418,12 @@ export default function NeonArcadeGame() {
     $("settingsBtn")?.addEventListener("click", openSettings);
     $("settingsBackBtn")?.addEventListener("click", closeSettings);
     setMusicBtn.addEventListener("click", () => { toggleMusic(); refreshSettingsUI(); });
+    setSoundBtn.addEventListener("click", () => {
+      soundOn = !soundOn;
+      localStorage.setItem("neonSound", soundOn ? "on" : "off");
+      if (soundOn) playLaser();
+      refreshSettingsUI();
+    });
     setVibrateBtn.addEventListener("click", () => {
       vibrateOn = !vibrateOn;
       localStorage.setItem("neonVibrate", vibrateOn ? "on" : "off");
