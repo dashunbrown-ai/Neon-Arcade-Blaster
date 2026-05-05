@@ -151,9 +151,55 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var API_URL='__API_URL__';
   var SHIPS=[
     {id:'viper',name:'VIPER X-1',cost:0,speed:480,cdMul:1.00,shape:'arrow',color:'#00ffff'},
+    {id:'spark',name:'SPARK',cost:80,speed:495,cdMul:0.96,shape:'dart',color:'#7fffd4'},
+    {id:'glider',name:'GLIDER',cost:160,speed:505,cdMul:0.93,shape:'wing',color:'#88ff88'},
     {id:'falcon',name:'FALCON Z',cost:250,speed:540,cdMul:0.80,shape:'wing',color:'#ff66cc'},
+    {id:'shard',name:'SHARD',cost:340,speed:520,cdMul:0.85,shape:'diamond',color:'#bb88ff'},
+    {id:'pulse',name:'PULSE',cost:480,speed:530,cdMul:0.82,shape:'arrow',color:'#ffaa00'},
+    {id:'raven',name:'RAVEN',cost:600,speed:545,cdMul:0.78,shape:'wing',color:'#9966ff'},
     {id:'phoenix',name:'PHOENIX',cost:700,speed:500,cdMul:0.90,shape:'phoenix',color:'#ff8800'},
-    {id:'nova',name:'NOVA STAR',cost:1500,speed:560,cdMul:0.65,shape:'diamond',color:'#ffdd33'}
+    {id:'comet',name:'COMET',cost:850,speed:560,cdMul:0.76,shape:'dart',color:'#33ddff'},
+    {id:'orion',name:'ORION',cost:1000,speed:555,cdMul:0.72,shape:'cross',color:'#ff3377'},
+    {id:'wraith',name:'WRAITH',cost:1200,speed:570,cdMul:0.70,shape:'wing',color:'#7733ff'},
+    {id:'nova',name:'NOVA STAR',cost:1500,speed:560,cdMul:0.65,shape:'diamond',color:'#ffdd33'},
+    {id:'lynx',name:'LYNX',cost:1800,speed:580,cdMul:0.66,shape:'arrow',color:'#ffaa55'},
+    {id:'siren',name:'SIREN',cost:2200,speed:575,cdMul:0.64,shape:'phoenix',color:'#ff66ff'},
+    {id:'aether',name:'AETHER',cost:2700,speed:585,cdMul:0.62,shape:'hex',color:'#66ffcc'},
+    {id:'striker',name:'STRIKER',cost:3300,speed:600,cdMul:0.60,shape:'dart',color:'#ff5555'},
+    {id:'eclipse',name:'ECLIPSE',cost:4000,speed:595,cdMul:0.58,shape:'ring',color:'#aa55ff'},
+    {id:'jaguar',name:'JAGUAR',cost:4800,speed:615,cdMul:0.56,shape:'wing',color:'#ffcc00'},
+    {id:'oracle',name:'ORACLE',cost:5700,speed:610,cdMul:0.55,shape:'diamond',color:'#88ddff'},
+    {id:'tempest',name:'TEMPEST',cost:6700,speed:625,cdMul:0.53,shape:'cross',color:'#33ff99'},
+    {id:'helix',name:'HELIX',cost:7800,speed:620,cdMul:0.52,shape:'hex',color:'#cc44ff'},
+    {id:'razor',name:'RAZOR',cost:9000,speed:640,cdMul:0.50,shape:'blade',color:'#ff2222'},
+    {id:'echo',name:'ECHO',cost:10500,speed:635,cdMul:0.48,shape:'ring',color:'#22ffee'},
+    {id:'banshee',name:'BANSHEE',cost:12000,speed:645,cdMul:0.47,shape:'phoenix',color:'#ff44aa'},
+    {id:'specter',name:'SPECTER',cost:13500,speed:650,cdMul:0.45,shape:'wing',color:'#5577ff'},
+    {id:'titan',name:'TITAN',cost:15000,speed:630,cdMul:0.44,shape:'diamond',color:'#ff7700'},
+    {id:'mirage',name:'MIRAGE',cost:16500,speed:660,cdMul:0.43,shape:'hex',color:'#bbff44'},
+    {id:'vector',name:'VECTOR',cost:18000,speed:665,cdMul:0.42,shape:'arrow',color:'#44eeff'},
+    {id:'cyclone',name:'CYCLONE',cost:19500,speed:670,cdMul:0.41,shape:'ring',color:'#ffcc55'},
+    {id:'omen',name:'OMEN',cost:21000,speed:675,cdMul:0.40,shape:'cross',color:'#9933ff'},
+    {id:'lotus',name:'LOTUS',cost:22500,speed:670,cdMul:0.39,shape:'phoenix',color:'#ff99cc'},
+    {id:'reaper',name:'REAPER',cost:24000,speed:680,cdMul:0.38,shape:'blade',color:'#cc0044'},
+    {id:'kraken',name:'KRAKEN',cost:26000,speed:685,cdMul:0.37,shape:'diamond',color:'#0088ff'},
+    {id:'volt',name:'VOLT',cost:28000,speed:690,cdMul:0.36,shape:'dart',color:'#ffff33'},
+    {id:'pyre',name:'PYRE',cost:30000,speed:680,cdMul:0.35,shape:'phoenix',color:'#ff5500'},
+    {id:'aurora',name:'AURORA',cost:32500,speed:695,cdMul:0.34,shape:'hex',color:'#66ffaa'},
+    {id:'nemesis',name:'NEMESIS',cost:35000,speed:700,cdMul:0.33,shape:'cross',color:'#ff0066'},
+    {id:'sigma',name:'SIGMA',cost:38000,speed:710,cdMul:0.32,shape:'wing',color:'#33ffff'},
+    {id:'oblivion',name:'OBLIVION',cost:41000,speed:715,cdMul:0.31,shape:'ring',color:'#aa00ff'},
+    {id:'galaxy',name:'GALAXY',cost:44000,speed:720,cdMul:0.30,shape:'diamond',color:'#ffaaff'},
+    {id:'inferno',name:'INFERNO',cost:47000,speed:725,cdMul:0.29,shape:'phoenix',color:'#ff3300'},
+    {id:'singularity',name:'SINGULARITY',cost:50000,speed:730,cdMul:0.28,shape:'hex',color:'#ffffff'},
+    {id:'monarch',name:'MONARCH',cost:55000,speed:735,cdMul:0.27,shape:'cross',color:'#ffd700'},
+    {id:'leviathan',name:'LEVIATHAN',cost:60000,speed:740,cdMul:0.26,shape:'blade',color:'#1e90ff'},
+    {id:'apex',name:'APEX',cost:68000,speed:750,cdMul:0.25,shape:'dart',color:'#ff88ff'},
+    {id:'obelisk',name:'OBELISK',cost:75000,speed:745,cdMul:0.24,shape:'diamond',color:'#88ffcc'},
+    {id:'starlord',name:'STARLORD',cost:84000,speed:760,cdMul:0.23,shape:'wing',color:'#ff5599'},
+    {id:'celestial',name:'CELESTIAL',cost:92000,speed:765,cdMul:0.22,shape:'phoenix',color:'#ccaaff'},
+    {id:'voidking',name:'VOID KING',cost:99000,speed:770,cdMul:0.21,shape:'ring',color:'#9d00ff'},
+    {id:'omega',name:'OMEGA-X',cost:120000,speed:780,cdMul:0.20,shape:'blade',color:'#ff00ff'}
   ];
   function getShip(id){ for(var i=0;i<SHIPS.length;i++) if(SHIPS[i].id===id) return SHIPS[i]; return SHIPS[0]; }
   function drawShipShape(c,w,h,color,shape){
@@ -164,6 +210,16 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       c.moveTo(0,-h*.55);c.lineTo(-w*.3,-h*.05);c.lineTo(-w*.5,h*.5);c.lineTo(-w*.15,h*.32);c.lineTo(0,h*.5);c.lineTo(w*.15,h*.32);c.lineTo(w*.5,h*.5);c.lineTo(w*.3,-h*.05);
     } else if(shape==='diamond'){
       c.moveTo(0,-h*.55);c.lineTo(-w*.45,0);c.lineTo(-w*.18,h*.4);c.lineTo(0,h*.5);c.lineTo(w*.18,h*.4);c.lineTo(w*.45,0);
+    } else if(shape==='dart'){
+      c.moveTo(0,-h*.58);c.lineTo(-w*.22,h*.5);c.lineTo(0,h*.28);c.lineTo(w*.22,h*.5);
+    } else if(shape==='cross'){
+      c.moveTo(-w*.5,-h*.5);c.lineTo(0,-h*.18);c.lineTo(w*.5,-h*.5);c.lineTo(w*.18,0);c.lineTo(w*.5,h*.5);c.lineTo(0,h*.18);c.lineTo(-w*.5,h*.5);c.lineTo(-w*.18,0);
+    } else if(shape==='hex'){
+      c.moveTo(0,-h*.5);c.lineTo(w*.43,-h*.25);c.lineTo(w*.43,h*.25);c.lineTo(0,h*.5);c.lineTo(-w*.43,h*.25);c.lineTo(-w*.43,-h*.25);
+    } else if(shape==='ring'){
+      c.moveTo(0,-h*.5);c.lineTo(w*.4,-h*.3);c.lineTo(w*.5,h*.1);c.lineTo(w*.25,h*.5);c.lineTo(-w*.25,h*.5);c.lineTo(-w*.5,h*.1);c.lineTo(-w*.4,-h*.3);
+    } else if(shape==='blade'){
+      c.moveTo(0,-h*.6);c.lineTo(-w*.18,-h*.1);c.lineTo(-w*.4,h*.5);c.lineTo(-w*.05,h*.3);c.lineTo(w*.05,h*.3);c.lineTo(w*.4,h*.5);c.lineTo(w*.18,-h*.1);
     } else {
       c.moveTo(0,-h*.52);c.lineTo(-w*.48,h*.48);c.lineTo(-w*.20,h*.28);c.lineTo(w*.20,h*.28);c.lineTo(w*.48,h*.48);
     }
@@ -475,7 +531,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if((keys['Space']||autoFire||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
     for(var i=bullets.length-1;i>=0;i--){ bullets[i].y+=bullets[i].vy*dt; if(bullets[i].y<-20||bullets[i].y>H+20) bullets.splice(i,1); }
     enemyTimer-=dt;
-    if(enemyTimer<=0){ enemyTimer=Math.max(.35,1.6-level*.11); var n=level<2?1:Math.random()<.25?2:1; for(var k=0;k<n;k++) spawnSoloEnemy(); }
+    if(enemyTimer<=0){ enemyTimer=Math.max(.22,1.5-level*.13); var n=level<2?1:Math.random()<.35?2:1; for(var k=0;k<n;k++) spawnSoloEnemy(); }
     for(var i=enemies.length-1;i>=0;i--){
       var e=enemies[i]; e.y+=e.vy*dt; e.x+=Math.sin(e.y*.008+e.phase)*e.wob*dt; e.rot+=e.rs*dt;
       if(e.y>H+80){ enemies.splice(i,1); continue; }
@@ -524,7 +580,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(p1Alive&&(keys['Space']||autoFire||autoOnline||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
     for(var i=bullets.length-1;i>=0;i--){ var b=bullets[i]; b.x+=b.vx*dt;b.y+=b.vy*dt; if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20) bullets.splice(i,1); }
     enemyTimer-=dt;
-    if(enemyTimer<=0){ enemyTimer=Math.max(.4,1.5-level*.09); spawnBattleEnemy(); if(level>2&&Math.random()<.3) spawnBattleEnemy(); }
+    if(enemyTimer<=0){ enemyTimer=Math.max(.28,1.4-level*.11); spawnBattleEnemy(); if(level>2&&Math.random()<.4) spawnBattleEnemy(); }
     for(var i=enemies.length-1;i>=0;i--){
       var e=enemies[i];
       if(e.type==='boss'){
