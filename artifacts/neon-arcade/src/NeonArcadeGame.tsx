@@ -646,6 +646,7 @@ export default function NeonArcadeGame() {
       bullets = []; enemies = []; particles = []; powerups = [];
       level = 1; kills = 0; enemyTimer = 0; shake = 0;
       autoFire = savedAuto;
+      _continueUsed = false;
       const aHud = document.getElementById("autofire") as HTMLInputElement | null;
       const aStart = document.getElementById("autoStart") as HTMLInputElement | null;
       if (aHud) aHud.checked = autoFire;
@@ -665,6 +666,7 @@ export default function NeonArcadeGame() {
       bullets = []; enemies = []; particles = []; powerups = [];
       level = 1; kills = 0; enemyTimer = 0; shake = 0;
       autoFire = savedAuto;
+      _continueUsed = false;
       const aHud2 = document.getElementById("autofire") as HTMLInputElement | null;
       const aSt2 = document.getElementById("autoStart") as HTMLInputElement | null;
       if (aHud2) aHud2.checked = autoFire;
@@ -968,7 +970,40 @@ export default function NeonArcadeGame() {
         finalHighEl.textContent = "";
       }
       updateCreditsUI();
+      // Continue is offered once per solo run; hidden in battle/online.
+      const cBtn = document.getElementById("continueBtn") as HTMLButtonElement | null;
+      if (cBtn) {
+        if (gameMode === "solo" && !_continueUsed && onlineRole === "none") {
+          cBtn.classList.remove("hidden");
+          cBtn.disabled = false; cBtn.style.opacity = "";
+          cBtn.innerHTML = "▶ WATCH AD · CONTINUE";
+        } else {
+          cBtn.classList.add("hidden");
+        }
+      }
       gameoverOverlay.classList.remove("hidden");
+    }
+
+    let _continueUsed = false;
+    function doContinue() {
+      if (_continueUsed || state !== "gameover" || !p1) return;
+      const cBtn = document.getElementById("continueBtn") as HTMLButtonElement | null;
+      if (!cBtn) return;
+      _continueUsed = true;
+      cBtn.disabled = true; cBtn.style.opacity = "0.55"; cBtn.innerHTML = "LOADING AD...";
+      // Simulated ad pause for the web build (no native rewarded ad SDK).
+      setTimeout(() => {
+        // Bail if the player navigated away (e.g. tapped MAIN MENU) while the ad simulated.
+        if (!p1 || state !== "gameover") return;
+        p1.lives = 1; p1.inv = 3.0; p1.shield = 4;
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          if (enemies[i].y > H * 0.35) enemies.splice(i, 1);
+        }
+        bullets.length = 0; particles.length = 0;
+        gameoverOverlay.classList.add("hidden");
+        updateSoloHUD(); updateCreditsUI();
+        state = "playing";
+      }, 1200);
     }
 
     function shootPlayer(p: Player, owner: BulletOwner) {
@@ -1111,12 +1146,24 @@ export default function NeonArcadeGame() {
 
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
-        e.y += e.vy * dt;
-        e.x += Math.sin(e.y * 0.008 + e.phase) * e.wob * dt;
-        e.rot += e.rs * dt;
+        if (e.type === "boss") {
+          e.y += e.vy * dt;
+          const tx = (p1.x + p1.w / 2) - (e.x + e.w / 2);
+          const tier = (e as any).tier || 1;
+          e.x += Math.sign(tx) * Math.min(Math.abs(tx), 60 + tier * 15) * dt
+               + Math.sin(performance.now() * 0.001 + e.phase) * e.wob * dt;
+          if (e.x < 10) e.x = 10;
+          if (e.x + e.w > W - 10) e.x = W - e.w - 10;
+          e.rot += e.rs * dt;
+        } else {
+          e.y += e.vy * dt;
+          e.x += Math.sin(e.y * 0.008 + e.phase) * e.wob * dt;
+          e.rot += e.rs * dt;
+        }
         if (e.y > H + 80) { enemies.splice(i, 1); continue; }
         if (circleHit(e.x + e.w / 2, e.y + e.h / 2, e.w * 0.45, p1.x + p1.w / 2, p1.y + p1.h / 2, p1.w * 0.4)) {
-          hitPlayer(p1, "p1"); enemies.splice(i, 1);
+          hitPlayer(p1, "p1");
+          if (e.type !== "boss") enemies.splice(i, 1);
           updateSoloHUD();
           if (p1.lives <= 0) { endGame(); return; }
           continue;
@@ -1208,8 +1255,9 @@ export default function NeonArcadeGame() {
           e.x += e.vx * dt;
           if (e.x <= 10) { e.x = 10; e.vx = Math.abs(e.vx); }
           if (e.x + e.w >= W - 10) { e.x = W - e.w - 10; e.vx = -Math.abs(e.vx); }
-          e.y += Math.sin(performance.now() * 0.001 + e.phase) * 18 * dt;
+          e.y += e.vy * dt + Math.sin(performance.now() * 0.001 + e.phase) * 8 * dt;
           e.rot += e.rs * dt;
+          if (e.y > H + 80) { enemies.splice(i, 1); continue; }
         } else {
           e.y += e.vy * dt;
           e.x += Math.sin(e.y * 0.008 + e.phase) * e.wob * dt;
@@ -1281,36 +1329,58 @@ export default function NeonArcadeGame() {
         netSendGameOver(w); endGame(w); return;
       }
     }
+    // Boss color palette by tier (1..N) — colour shifts with difficulty.
+    const BOSS_TIERS = [
+      { main: "#ffdd33", accent: "#ff5500" }, // tier 1 gold
+      { main: "#ff8800", accent: "#ffdd33" }, // tier 2 orange
+      { main: "#ff3355", accent: "#ff8800" }, // tier 3 red
+      { main: "#ff00ff", accent: "#aa00ff" }, // tier 4 magenta
+      { main: "#00ffff", accent: "#0088ff" }, // tier 5 cyan
+      { main: "#00ff88", accent: "#00ffff" }, // tier 6 emerald
+      { main: "#ffffff", accent: "#ff00ff" }, // tier 7+ prismatic
+    ];
+    const bossColor = (tier: number) => BOSS_TIERS[Math.min(Math.max(tier - 1, 0), BOSS_TIERS.length - 1)];
     function spawnBoss() {
-      // Bosses scale aggressively per appearance (5/10/15/20).
-      const tier = Math.floor(level / 5); // 1, 2, 3, 4
+      // Bosses now FALL toward the player and grant much bigger rewards.
+      const tier = Math.floor(level / 5);
       const size = Math.max(80, Math.min(260, W * 0.22 + tier * 18));
-      const hp = level * 10 + tier * tier * 25; // 75 / 200 / 375 / 600
-      const speed = 80 + level * 10 + tier * 30;
+      const hp = level * 10 + tier * tier * 25;
+      const speed = 60 + level * 8 + tier * 22;
+      const fall = 30 + tier * 14;
+      const col = bossColor(tier);
       enemies.push({
         type: "boss",
         x: W / 2 - size / 2, y: 60,
         w: size, h: size,
-        vx: Math.random() < 0.5 ? speed : -speed, vy: 0,
+        vx: Math.random() < 0.5 ? speed : -speed, vy: fall,
         hp, rot: 0, rs: 0.4 + tier * 0.15, phase: 0, wob: 18 + tier * 4,
-        pts: level * 100 + tier * 200,
+        pts: level * 250 + tier * 500,
         poly: Array.from({ length: 12 }, () => 0.85 + Math.random() * 0.25),
-      });
+        col, tier,
+      } as Enemy);
       shake = Math.max(shake, 24);
-      explode(W / 2, 80, "#ffdd33", 60);
+      explode(W / 2, 80, col.main, 60);
       playExplode();
     }
 
-    // Scenery rotates every 20 levels.
-    const SCENES = [
-      { name: "DEEP SPACE",     base: "#020208", g0: "#0b0024", g1: "#050510", g2: "#000000", star: "#bff", glow: "#0ff" },
-      { name: "NEBULA DRIFT",   base: "#100428", g0: "#3a0a55", g1: "#1a0535", g2: "#05000f", star: "#fcf", glow: "#f6f" },
-      { name: "CRIMSON RIFT",   base: "#1a0508", g0: "#5a0a14", g1: "#22040a", g2: "#080000", star: "#ffd", glow: "#f55" },
-      { name: "EMERALD VOID",   base: "#03140a", g0: "#0a4a2a", g1: "#031a10", g2: "#000800", star: "#dfd", glow: "#0f8" },
-      { name: "GOLDEN EXPANSE", base: "#1a1003", g0: "#553a05", g1: "#1f1503", g2: "#0a0500", star: "#ffd", glow: "#fc3" },
-      { name: "ICE BELT",       base: "#020812", g0: "#08305a", g1: "#021022", g2: "#000508", star: "#dff", glow: "#8df" },
+    // Scenery rotates every 10 levels — each scene has its own background planets.
+    type Planet = { cx: number; cy: number; r: number; c1: string; c2: string; ring?: boolean; ringC?: string };
+    type Scene = { name: string; base: string; g0: string; g1: string; g2: string; star: string; glow: string; planets: Planet[] };
+    const SCENES: Scene[] = [
+      { name: "DEEP SPACE", base: "#020208", g0: "#0b0024", g1: "#050510", g2: "#000000", star: "#bff", glow: "#0ff",
+        planets: [{ cx: 0.78, cy: 0.18, r: 0.18, c1: "#5a6cff", c2: "#1a1a4a" }, { cx: 0.18, cy: 0.72, r: 0.07, c1: "#aab", c2: "#223" }] },
+      { name: "NEBULA DRIFT", base: "#100428", g0: "#3a0a55", g1: "#1a0535", g2: "#05000f", star: "#fcf", glow: "#f6f",
+        planets: [{ cx: 0.22, cy: 0.22, r: 0.22, c1: "#ff6cd6", c2: "#3a0a55", ring: true, ringC: "#ff8de5" }] },
+      { name: "CRIMSON RIFT", base: "#1a0508", g0: "#5a0a14", g1: "#22040a", g2: "#080000", star: "#ffd", glow: "#f55",
+        planets: [{ cx: 0.78, cy: 0.7, r: 0.16, c1: "#ff5533", c2: "#3a0808" }, { cx: 0.15, cy: 0.15, r: 0.06, c1: "#ffaa66", c2: "#552200" }] },
+      { name: "EMERALD VOID", base: "#03140a", g0: "#0a4a2a", g1: "#031a10", g2: "#000800", star: "#dfd", glow: "#0f8",
+        planets: [{ cx: 0.5, cy: 0.18, r: 0.14, c1: "#33ff99", c2: "#082a18", ring: true, ringC: "#88ffcc" }] },
+      { name: "GOLDEN EXPANSE", base: "#1a1003", g0: "#553a05", g1: "#1f1503", g2: "#0a0500", star: "#ffd", glow: "#fc3",
+        planets: [{ cx: 0.8, cy: 0.25, r: 0.2, c1: "#ffcc55", c2: "#553a05", ring: true, ringC: "#ffe28a" }, { cx: 0.2, cy: 0.78, r: 0.05, c1: "#ffaa44", c2: "#3a2200" }] },
+      { name: "ICE BELT", base: "#020812", g0: "#08305a", g1: "#021022", g2: "#000508", star: "#dff", glow: "#8df",
+        planets: [{ cx: 0.25, cy: 0.2, r: 0.16, c1: "#aaddff", c2: "#0a2a55" }, { cx: 0.78, cy: 0.65, r: 0.09, c1: "#ddf2ff", c2: "#1a3a66", ring: true, ringC: "#cce8ff" }] },
     ];
-    function getScene() { return SCENES[Math.floor(Math.max(0, level - 1) / 20) % SCENES.length]; }
+    function getScene() { return SCENES[Math.floor(Math.max(0, level - 1) / 10) % SCENES.length]; }
 
     function drawBg() {
       const sc = getScene();
@@ -1318,6 +1388,34 @@ export default function NeonArcadeGame() {
       const g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, sc.g0); g.addColorStop(0.5, sc.g1); g.addColorStop(1, sc.g2);
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      drawPlanets(sc);
+    }
+    function drawPlanets(sc: Scene) {
+      if (!sc.planets) return;
+      const minD = Math.min(W, H);
+      for (const pl of sc.planets) {
+        const cx = pl.cx * W, cy = pl.cy * H, r = pl.r * minD;
+        ctx.save();
+        if (pl.ring) {
+          ctx.strokeStyle = pl.ringC || pl.c1; ctx.globalAlpha = 0.55;
+          ctx.lineWidth = Math.max(2, r * 0.06); ctx.shadowBlur = 24; ctx.shadowColor = pl.ringC || pl.c1;
+          ctx.beginPath(); ctx.ellipse(cx, cy, r * 1.7, r * 0.4, 0.35, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        const grad = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
+        grad.addColorStop(0, pl.c1); grad.addColorStop(0.7, pl.c1); grad.addColorStop(1, pl.c2);
+        ctx.shadowBlur = 30; ctx.shadowColor = pl.c1;
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.45; ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.beginPath(); ctx.arc(cx + r * 0.35, cy + r * 0.2, r * 0.95, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        if (pl.ring) {
+          ctx.strokeStyle = pl.ringC || pl.c1; ctx.globalAlpha = 0.7;
+          ctx.lineWidth = Math.max(2, r * 0.06); ctx.shadowBlur = 18; ctx.shadowColor = pl.ringC || pl.c1;
+          ctx.beginPath(); ctx.ellipse(cx, cy, r * 1.7, r * 0.4, 0.35, Math.PI, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      }
     }
 
     function drawStars(dt: number) {
@@ -1405,11 +1503,12 @@ export default function NeonArcadeGame() {
     function drawEnemy(e: Enemy) {
       ctx.save(); ctx.translate(e.x + e.w / 2, e.y + e.h / 2); ctx.rotate(e.rot);
       if (e.type === "boss") {
-        ctx.shadowBlur = 32; ctx.shadowColor = "#ffdd33"; ctx.fillStyle = "rgba(255,221,51,0.18)"; ctx.strokeStyle = "#ffdd33"; ctx.lineWidth = 4;
+        const bc = (e as any).col || { main: "#ffdd33", accent: "#ff5500" };
+        ctx.shadowBlur = 32; ctx.shadowColor = bc.main; ctx.fillStyle = bc.main + "2e"; ctx.strokeStyle = bc.main; ctx.lineWidth = 4;
         ctx.beginPath();
         for (let i = 0; i < e.poly!.length; i++) { const a = (i / e.poly!.length) * Math.PI * 2, r = (e.w / 2) * e.poly![i]; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
         ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.shadowBlur = 18; ctx.shadowColor = "#ff5500"; ctx.fillStyle = "#ff5500";
+        ctx.shadowBlur = 18; ctx.shadowColor = bc.accent; ctx.fillStyle = bc.accent;
         ctx.beginPath(); ctx.arc(0, 0, e.w * 0.18, 0, Math.PI * 2); ctx.fill();
       } else if (e.type === "asteroid") {
         ctx.shadowBlur = 18; ctx.shadowColor = "#ff00ff"; ctx.fillStyle = "rgba(255,0,255,0.12)"; ctx.strokeStyle = "#ff00ff"; ctx.lineWidth = 2;
@@ -1586,6 +1685,7 @@ export default function NeonArcadeGame() {
       gameMode === "solo" ? startSolo() : startBattle();
     });
     menuBtn?.addEventListener("click", returnToMenu);
+    document.getElementById("continueBtn")?.addEventListener("click", doContinue);
     $("pauseBtn")?.addEventListener("click", togglePause);
     $("paused")?.addEventListener("click", togglePause);
     $("pausedMenuBtn")?.addEventListener("click", (e) => { e.stopPropagation(); returnToMenu(); });

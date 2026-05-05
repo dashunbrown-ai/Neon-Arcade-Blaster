@@ -150,9 +150,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <div class="high"><span class="cred">CREDITS: <span id="crStore">0</span></span></div>
   <div id="storeMsg" style="min-height:16px;font-size:10px;color:#00ff88;text-align:center;margin:8px 0;text-shadow:0 0 6px #00ff88;"></div>
   <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;width:min(360px,92vw);">
-    <button id="watchAdBtn" class="nbtn" style="border-color:#00ff88;color:#00ff88;text-shadow:0 0 8px #00ff88;box-shadow:0 0 16px rgba(0,255,136,.5),inset 0 0 16px rgba(0,255,136,.12);font-size:11px;padding:14px;min-height:54px;">
-      &#127916; WATCH AD &nbsp;&middot;&nbsp; +25 CREDITS
-    </button>
     <button class="storeIap nbtn" data-sku="credits_100" data-credits="100" data-price="$0.99" style="font-size:11px;padding:14px;min-height:54px;">
       &#128176; 100 CREDITS &nbsp;&middot;&nbsp; $0.99
     </button>
@@ -193,7 +190,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <p style="font-size:12px;margin:8px 0">SCORE <span id="finalScore">0</span></p>
   <p style="color:#ffdd33;font-size:10px">+ <span id="crEarned">0</span> CREDITS EARNED</p>
   <div class="high">BEST <span id="finalHigh">0</span></div>
-  <button id="restartBtn" class="nbtn" style="margin-top:14px">PLAY AGAIN</button>
+  <button id="continueBtn" class="nbtn hidden" style="margin-top:14px;border-color:#00ff88;color:#00ff88;text-shadow:0 0 8px #00ff88;box-shadow:0 0 16px rgba(0,255,136,.5),inset 0 0 16px rgba(0,255,136,.12);">&#9654; WATCH AD &middot; CONTINUE</button>
+  <button id="restartBtn" class="nbtn" style="margin-top:8px">RESTART</button>
   <button id="menuBtn" class="nbtn nbtn-m" style="margin-top:8px">MAIN MENU</button>
 </div>
 <script>
@@ -603,6 +601,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     bullets=[];enemies=[];particles=[];powerups=[];
     level=1;kills=0;enemyTimer=0;shake=0;
     autoFire=savedAuto;
+    _continueUsed=false;
     var aH=$('autofire'), aS=$('autoStart');
     if(aH) aH.checked=autoFire; if(aS) aS.checked=autoFire;
     showHUD('solo'); updateSoloHUD();
@@ -616,6 +615,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     bullets=[];enemies=[];particles=[];powerups=[];
     level=1;kills=0;enemyTimer=0;shake=0;
     autoFire=savedAuto;
+    _continueUsed=false;
     var aH2=$('autofire'), aS2=$('autoStart');
     if(aH2) aH2.checked=autoFire; if(aS2) aS2.checked=autoFire;
     var r1=$('bp1Role'), r2=$('bp2Role');
@@ -656,7 +656,44 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       var s=p1.score; if(s>highScore){ highScore=s; localStorage.setItem('neonArcadeHigh',String(s)); }
       finalScoreEl.textContent=String(s); finalHighEl.textContent=String(highScore); hiStart.textContent=String(highScore);
     } else { finalScoreEl.textContent='P1: '+p1.score+'  P2: '+p2.score; finalHighEl.textContent=''; }
-    updateCreditsUI(); gameoverOv.classList.remove('hidden');
+    updateCreditsUI();
+    // Continue is offered once per solo run; hidden in battle/online modes.
+    var cBtn=$('continueBtn');
+    if(cBtn){
+      if(gameMode==='solo' && !_continueUsed && !onlineRole){ cBtn.classList.remove('hidden'); cBtn.disabled=false; cBtn.style.opacity=''; cBtn.innerHTML='\u25B6 WATCH AD \u00B7 CONTINUE'; }
+      else { cBtn.classList.add('hidden'); }
+    }
+    gameoverOv.classList.remove('hidden');
+  }
+  var _continueUsed=false;
+  function doContinue(){
+    if(_continueUsed || state!=='gameover' || !p1) return;
+    var cBtn=$('continueBtn'); if(!cBtn) return;
+    _continueUsed=true;
+    cBtn.disabled=true; cBtn.style.opacity='.55'; cBtn.innerHTML='LOADING AD...';
+    var done=false;
+    var prev=window.__adResult;
+    var restoreCb=function(){ window.__adResult=prev; };
+    window.__adResult=function(r){
+      if(done) return; done=true; restoreCb();
+      if(r && r.ok){
+        // Grant continue: keep score + level, restore 1 life, brief invuln + shield.
+        p1.lives=1; p1.inv=3.0; p1.shield=4;
+        // Clear hazards in lower half so player isn't insta-killed on resume.
+        for(var i=enemies.length-1;i>=0;i--){ if(enemies[i].y>H*.35) enemies.splice(i,1); }
+        bullets.length=0; particles.length=0;
+        gameoverOv.classList.add('hidden');
+        updateSoloHUD(); updateCreditsUI();
+        state='playing';
+      } else {
+        // Failed/cancelled — let the player try again or restart.
+        _continueUsed=false; cBtn.disabled=false; cBtn.style.opacity=''; cBtn.innerHTML='\u25B6 WATCH AD \u00B7 CONTINUE';
+      }
+    };
+    if(!postNative({type:'watchAd', reward:0, mode:'continue'})){
+      // Web/dev fallback: simulate ad watch.
+      setTimeout(function(){ window.__adResult({ok:true}); }, 1200);
+    }
   }
 
   function shootPlayer(p,owner){
@@ -681,14 +718,27 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     var poly=isAlien?null:[]; if(!isAlien) for(var i=0;i<9;i++) poly.push(.75+Math.random()*.35);
     enemies.push({type:isAlien?'alien':'asteroid',x:rand(size,W-size)-size/2,y:-size-10,w:size,h:size,vx:0,vy:rand(80,140)+level*14,hp:isAlien?1:level>2?3:2,rot:0,rs:rand(-2,2),phase:Math.random()*6.28,wob:isAlien?rand(30,50):14,pts:isAlien?20:15,poly:poly});
   }
+  // Boss color palette by tier (1..N) — colour shifts with difficulty.
+  var BOSS_TIERS=[
+    {main:'#ffdd33',accent:'#ff5500'}, // tier 1 gold
+    {main:'#ff8800',accent:'#ffdd33'}, // tier 2 orange
+    {main:'#ff3355',accent:'#ff8800'}, // tier 3 red
+    {main:'#ff00ff',accent:'#aa00ff'}, // tier 4 magenta
+    {main:'#00ffff',accent:'#0088ff'}, // tier 5 cyan
+    {main:'#00ff88',accent:'#00ffff'}, // tier 6 emerald
+    {main:'#ffffff',accent:'#ff00ff'}  // tier 7+ prismatic
+  ];
+  function bossColor(tier){ return BOSS_TIERS[Math.min(Math.max(tier-1,0),BOSS_TIERS.length-1)]; }
   function spawnBoss(){
     var tier=Math.floor(level/5);
     var size=Math.max(80,Math.min(260,W*.22+tier*18));
     var hp=level*10+tier*tier*25;
-    var speed=80+level*10+tier*30;
+    var speed=60+level*8+tier*22;
+    var fall=30+tier*14;
     var poly=[]; for(var i=0;i<12;i++) poly.push(.85+Math.random()*.25);
-    enemies.push({type:'boss',x:W/2-size/2,y:60,w:size,h:size,vx:Math.random()<.5?speed:-speed,vy:0,hp:hp,rot:0,rs:.4+tier*.15,phase:0,wob:18+tier*4,pts:level*100+tier*200,poly:poly});
-    shake=Math.max(shake,24); explode(W/2,80,'#ffdd33',60); playExplode();
+    var col=bossColor(tier);
+    enemies.push({type:'boss',x:W/2-size/2,y:60,w:size,h:size,vx:Math.random()<.5?speed:-speed,vy:fall,hp:hp,rot:0,rs:.4+tier*.15,phase:0,wob:18+tier*4,pts:level*250+tier*500,poly:poly,col:col,tier:tier});
+    shake=Math.max(shake,24); explode(W/2,80,col.main,60); playExplode();
   }
   function applyPowerup(p,type){ if(type==='rapid') p.rapid=8; else if(type==='triple') p.triple=8; else p.shield=8; }
   function movePlayer(p,left,right,touch,dt){
@@ -743,10 +793,20 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     enemyTimer-=dt;
     if(enemyTimer<=0){ enemyTimer=Math.max(.22,1.5-level*.13); var n=level<2?1:Math.random()<.35?2:1; for(var k=0;k<n;k++) spawnSoloEnemy(); }
     for(var i=enemies.length-1;i>=0;i--){
-      var e=enemies[i]; e.y+=e.vy*dt; e.x+=Math.sin(e.y*.008+e.phase)*e.wob*dt; e.rot+=e.rs*dt;
+      var e=enemies[i];
+      if(e.type==='boss'){
+        e.y+=e.vy*dt;
+        // chase player horizontally with sway + clamp inside walls
+        var tx=(p1.x+p1.w/2)-(e.x+e.w/2);
+        e.x+=Math.sign(tx)*Math.min(Math.abs(tx),60+e.tier*15)*dt + Math.sin(Date.now()*.001+e.phase)*e.wob*dt;
+        if(e.x<10) e.x=10; if(e.x+e.w>W-10) e.x=W-e.w-10;
+        e.rot+=e.rs*dt;
+      } else {
+        e.y+=e.vy*dt; e.x+=Math.sin(e.y*.008+e.phase)*e.wob*dt; e.rot+=e.rs*dt;
+      }
       if(e.y>H+80){ enemies.splice(i,1); continue; }
       if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.45,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.4)){
-        hitPlayer(p1,'p1'); enemies.splice(i,1); updateSoloHUD(); if(p1.lives<=0){ endGame(); return; } continue;
+        hitPlayer(p1,'p1'); if(e.type!=='boss') enemies.splice(i,1); updateSoloHUD(); if(p1.lives<=0){ endGame(); return; } continue;
       }
       var dead=false;
       for(var j=bullets.length-1;j>=0;j--){
@@ -797,8 +857,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
         e.x+=e.vx*dt;
         if(e.x<=10){ e.x=10; e.vx=Math.abs(e.vx); }
         if(e.x+e.w>=W-10){ e.x=W-e.w-10; e.vx=-Math.abs(e.vx); }
-        e.y+=Math.sin(Date.now()*.001+e.phase)*18*dt;
+        e.y+=e.vy*dt + Math.sin(Date.now()*.001+e.phase)*8*dt;
         e.rot+=e.rs*dt;
+        if(e.y>H+80){ enemies.splice(i,1); continue; }
       } else {
         e.y+=e.vy*dt; e.x+=Math.sin(e.y*.008+e.phase)*e.wob*dt; e.rot+=e.rs*dt;
         if(e.y>H+80){ enemies.splice(i,1); continue; }
@@ -846,21 +907,57 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     }
   }
 
-  // Scenery rotates every 20 levels: deep space -> nebula -> crimson rift -> emerald void -> golden expanse -> ice belt
+  // Scenery rotates every 10 levels — each scene has its own planets/moons in the background.
   var SCENES=[
-    {name:'DEEP SPACE',     base:'#020208', g0:'#0b0024', g1:'#050510', g2:'#000000', star:'#bff', glow:'#0ff'},
-    {name:'NEBULA DRIFT',   base:'#100428', g0:'#3a0a55', g1:'#1a0535', g2:'#05000f', star:'#fcf', glow:'#f6f'},
-    {name:'CRIMSON RIFT',   base:'#1a0508', g0:'#5a0a14', g1:'#22040a', g2:'#080000', star:'#ffd', glow:'#f55'},
-    {name:'EMERALD VOID',   base:'#03140a', g0:'#0a4a2a', g1:'#031a10', g2:'#000800', star:'#dfd', glow:'#0f8'},
-    {name:'GOLDEN EXPANSE', base:'#1a1003', g0:'#553a05', g1:'#1f1503', g2:'#0a0500', star:'#ffd', glow:'#fc3'},
-    {name:'ICE BELT',       base:'#020812', g0:'#08305a', g1:'#021022', g2:'#000508', star:'#dff', glow:'#8df'}
+    {name:'DEEP SPACE',     base:'#020208', g0:'#0b0024', g1:'#050510', g2:'#000000', star:'#bff', glow:'#0ff',
+      planets:[{cx:.78,cy:.18,r:.18,c1:'#5a6cff',c2:'#1a1a4a',ring:false},{cx:.18,cy:.72,r:.07,c1:'#aab',c2:'#223',ring:false}]},
+    {name:'NEBULA DRIFT',   base:'#100428', g0:'#3a0a55', g1:'#1a0535', g2:'#05000f', star:'#fcf', glow:'#f6f',
+      planets:[{cx:.22,cy:.22,r:.22,c1:'#ff6cd6',c2:'#3a0a55',ring:true,ringC:'#ff8de5'}]},
+    {name:'CRIMSON RIFT',   base:'#1a0508', g0:'#5a0a14', g1:'#22040a', g2:'#080000', star:'#ffd', glow:'#f55',
+      planets:[{cx:.78,cy:.7,r:.16,c1:'#ff5533',c2:'#3a0808',ring:false},{cx:.15,cy:.15,r:.06,c1:'#ffaa66',c2:'#552200',ring:false}]},
+    {name:'EMERALD VOID',   base:'#03140a', g0:'#0a4a2a', g1:'#031a10', g2:'#000800', star:'#dfd', glow:'#0f8',
+      planets:[{cx:.5,cy:.18,r:.14,c1:'#33ff99',c2:'#082a18',ring:true,ringC:'#88ffcc'}]},
+    {name:'GOLDEN EXPANSE', base:'#1a1003', g0:'#553a05', g1:'#1f1503', g2:'#0a0500', star:'#ffd', glow:'#fc3',
+      planets:[{cx:.8,cy:.25,r:.2,c1:'#ffcc55',c2:'#553a05',ring:true,ringC:'#ffe28a'},{cx:.2,cy:.78,r:.05,c1:'#ffaa44',c2:'#3a2200',ring:false}]},
+    {name:'ICE BELT',       base:'#020812', g0:'#08305a', g1:'#021022', g2:'#000508', star:'#dff', glow:'#8df',
+      planets:[{cx:.25,cy:.2,r:.16,c1:'#aaddff',c2:'#0a2a55',ring:false},{cx:.78,cy:.65,r:.09,c1:'#ddf2ff',c2:'#1a3a66',ring:true,ringC:'#cce8ff'}]}
   ];
-  function getScene(){ return SCENES[Math.floor(Math.max(0,level-1)/20)%SCENES.length]; }
+  function getScene(){ return SCENES[Math.floor(Math.max(0,level-1)/10)%SCENES.length]; }
   function drawBg(){
     var sc=getScene();
     ctx.fillStyle=sc.base;ctx.fillRect(0,0,W,H);
     var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,sc.g0);g.addColorStop(.5,sc.g1);g.addColorStop(1,sc.g2);
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    drawPlanets(sc);
+  }
+  function drawPlanets(sc){
+    if(!sc.planets) return;
+    var minD=Math.min(W,H);
+    for(var i=0;i<sc.planets.length;i++){
+      var pl=sc.planets[i], cx=pl.cx*W, cy=pl.cy*H, r=pl.r*minD;
+      ctx.save();
+      if(pl.ring){
+        ctx.strokeStyle=pl.ringC||pl.c1; ctx.globalAlpha=.55; ctx.lineWidth=Math.max(2,r*.06);
+        ctx.shadowBlur=24; ctx.shadowColor=pl.ringC||pl.c1;
+        ctx.beginPath(); ctx.ellipse(cx,cy,r*1.7,r*.4,.35,0,Math.PI*2); ctx.stroke();
+        ctx.globalAlpha=1;
+      }
+      var grad=ctx.createRadialGradient(cx-r*.35,cy-r*.35,r*.1,cx,cy,r);
+      grad.addColorStop(0,pl.c1); grad.addColorStop(.7,pl.c1); grad.addColorStop(1,pl.c2);
+      ctx.shadowBlur=30; ctx.shadowColor=pl.c1;
+      ctx.fillStyle=grad; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+      // Day/night terminator shading
+      ctx.globalAlpha=.45; ctx.fillStyle='rgba(0,0,0,.6)';
+      ctx.beginPath(); ctx.arc(cx+r*.35,cy+r*.2,r*.95,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha=1;
+      if(pl.ring){
+        // Front half of ring drawn over the planet for depth
+        ctx.strokeStyle=pl.ringC||pl.c1; ctx.globalAlpha=.7; ctx.lineWidth=Math.max(2,r*.06);
+        ctx.shadowBlur=18; ctx.shadowColor=pl.ringC||pl.c1;
+        ctx.beginPath(); ctx.ellipse(cx,cy,r*1.7,r*.4,.35,Math.PI,Math.PI*2); ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
   function drawStars(dt){
     var sc=getScene();
@@ -926,9 +1023,10 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function drawEnemy(e){
     ctx.save();ctx.translate(e.x+e.w/2,e.y+e.h/2);ctx.rotate(e.rot);
     if(e.type==='boss'){
-      ctx.shadowBlur=32;ctx.shadowColor='#ffdd33';ctx.fillStyle='rgba(255,221,51,.18)';ctx.strokeStyle='#ffdd33';ctx.lineWidth=4;
+      var bc=e.col||{main:'#ffdd33',accent:'#ff5500'};
+      ctx.shadowBlur=32;ctx.shadowColor=bc.main;ctx.fillStyle=bc.main+'2e';ctx.strokeStyle=bc.main;ctx.lineWidth=4;
       ctx.beginPath();for(var i=0;i<e.poly.length;i++){var a=(i/e.poly.length)*Math.PI*2,r=(e.w/2)*e.poly[i];ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);}ctx.closePath();ctx.fill();ctx.stroke();
-      ctx.shadowBlur=18;ctx.shadowColor='#ff5500';ctx.fillStyle='#ff5500';ctx.beginPath();ctx.arc(0,0,e.w*.18,0,Math.PI*2);ctx.fill();
+      ctx.shadowBlur=18;ctx.shadowColor=bc.accent;ctx.fillStyle=bc.accent;ctx.beginPath();ctx.arc(0,0,e.w*.18,0,Math.PI*2);ctx.fill();
       ctx.restore();return;
     }
     if(e.type==='asteroid'){
@@ -1022,6 +1120,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(gameMode==='solo') startSolo(); else startBattle();
   });
   $('menuBtn').addEventListener('click',returnToMenu);
+  if($('continueBtn')) $('continueBtn').addEventListener('click',doContinue);
   onlineOv=$('onlineOv'); onlineRoomBox=$('onlineRoomBox'); onlineRoomCode=$('onlineRoomCode');
   onlineStatus=$('onlineStatus'); onlineMain=$('onlineMain'); onlineCodeInput=$('onlineCodeInput');
   $('onlineBtn').addEventListener('click',openOnline);
@@ -1222,7 +1321,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function lockStore(label){
     if(_storePending) return false;
     _storePending=true;
-    var ids=['watchAdBtn','removeAdsBtn','storeBackBtn'];
+    var ids=['removeAdsBtn','storeBackBtn'];
     for(var i=0;i<ids.length;i++){ var el=$(ids[i]); if(el){ el.disabled=true; el.style.opacity='.5'; } }
     var ips=document.querySelectorAll('.storeIap'); for(var j=0;j<ips.length;j++){ ips[j].disabled=true; ips[j].style.opacity='.5'; }
     if(label) showStoreMsg(label,'#aef');
@@ -1230,7 +1329,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   }
   function unlockStore(){
     _storePending=false;
-    var ids=['watchAdBtn','removeAdsBtn','storeBackBtn'];
+    var ids=['removeAdsBtn','storeBackBtn'];
     for(var i=0;i<ids.length;i++){ var el=$(ids[i]); if(el){ el.disabled=false; el.style.opacity=''; } }
     var ips=document.querySelectorAll('.storeIap'); for(var j=0;j<ips.length;j++){ ips[j].disabled=false; ips[j].style.opacity=''; }
     refreshStoreUI();
@@ -1242,13 +1341,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 
   if($('storeBtn')) $('storeBtn').addEventListener('click',openStore);
   if($('storeBackBtn')) $('storeBackBtn').addEventListener('click',function(){ if(_storePending) return; closeStore(); });
-  if($('watchAdBtn')) $('watchAdBtn').addEventListener('click',function(){
-    if(!lockStore('LOADING AD...')) return;
-    if(!postNative({type:'watchAd',reward:25})){
-      // Web fallback: simulate a 2s "ad" then grant credits so dev preview works.
-      setTimeout(function(){ window.__adResult({ok:true}); },2000);
-    }
-  });
   var iapButtons=document.querySelectorAll('.storeIap'); for(var ix=0;ix<iapButtons.length;ix++){
     iapButtons[ix].addEventListener('click',function(ev){
       var b=ev.currentTarget, sku=b.getAttribute('data-sku'), price=b.getAttribute('data-price');

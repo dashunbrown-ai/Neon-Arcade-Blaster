@@ -192,8 +192,21 @@ function App() {
         <div className="high">
           BEST <span id="finalHigh">0</span>
         </div>
-        <button id="restartBtn" className="neon-btn" style={{ marginTop: 14 }}>
-          PLAY AGAIN
+        <button
+          id="continueBtn"
+          className="neon-btn hidden"
+          style={{
+            marginTop: 14,
+            borderColor: "#00ff88",
+            color: "#00ff88",
+            textShadow: "0 0 8px #00ff88",
+            boxShadow: "0 0 16px rgba(0,255,136,0.5), inset 0 0 16px rgba(0,255,136,0.12)",
+          }}
+        >
+          ▶ WATCH AD · CONTINUE
+        </button>
+        <button id="restartBtn" className="neon-btn" style={{ marginTop: 8 }}>
+          RESTART
         </button>
         <button
           id="menuBtn"
