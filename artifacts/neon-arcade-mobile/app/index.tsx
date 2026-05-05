@@ -6,6 +6,9 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView, { type WebViewMessageEvent } from "react-native-webview";
 
 import { GAME_HTML } from "@/constants/gameHtml";
+// Platform-resolved native bridge: `.native.ts` on iOS/Android, `.web.ts` on web.
+// Keeps native-only modules (admob, IAP, secure-store) out of the web bundle.
+import { GoogleAds, InAppPurchases, SecureStore } from "@/lib/nativeBridge";
 
 const SKUS = ["credits_100", "credits_600", "remove_ads"] as const;
 type Sku = (typeof SKUS)[number];
@@ -18,25 +21,6 @@ const AD_WINDOW_MS = 60 * 60 * 1000;
 
 const SS_ADS_DISABLED = "neon_ads_disabled_v1";
 const SS_AD_HISTORY = "neon_ad_history_v1";
-
-let SecureStore: typeof import("expo-secure-store") | null = null;
-let InAppPurchases: typeof import("expo-in-app-purchases") | null = null;
-let GoogleAds: typeof import("react-native-google-mobile-ads") | null = null;
-try {
-  SecureStore = require("expo-secure-store");
-} catch {
-  /* not available (web preview / Expo Go without native module) */
-}
-try {
-  InAppPurchases = require("expo-in-app-purchases");
-} catch {
-  /* not available */
-}
-try {
-  GoogleAds = require("react-native-google-mobile-ads");
-} catch {
-  /* not available in Expo Go / web — falls back to simulated rewarded video. */
-}
 
 // AdMob ad unit IDs. iOS rewarded comes from the user's AdMob console; Android uses
 // Google's official test ID until a real Android unit is created.
