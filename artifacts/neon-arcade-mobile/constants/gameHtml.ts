@@ -9,7 +9,7 @@ export const GAME_HTML = `<!DOCTYPE html>
 :root{--cyan:#00ffff;--magenta:#ff00ff;--gold:#ffdd33;--bg:#020208;}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg);touch-action:none;user-select:none;}
-canvas{display:block;width:100vw;height:100vh;}
+#game{display:block;width:100vw;height:100vh;}.ship-card canvas{width:44px!important;height:44px!important;display:block;}
 body{font-family:'Press Start 2P',monospace;color:#fff;}
 #soloHUD{position:absolute;top:0;left:0;right:0;pointer-events:none;z-index:5;}
 #hud{padding:12px 14px;display:flex;justify-content:space-between;align-items:flex-start;font-size:11px;text-shadow:0 0 6px var(--cyan);}
