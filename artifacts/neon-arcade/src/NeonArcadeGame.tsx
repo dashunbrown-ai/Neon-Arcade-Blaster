@@ -1085,9 +1085,7 @@ export default function NeonArcadeGame() {
     function movePlayer(p: Player, left: boolean, right: boolean, touch: { active: boolean; x: number; dx?: number; dy?: number; joy?: boolean }, dt: number) {
       if (touch.joy && touch.active) {
         p.x += (touch.dx || 0) * p.speed * dt;
-        p.y += (touch.dy || 0) * p.speed * dt * 0.7;
         p.x = Math.max(4, Math.min(W - p.w - 4, p.x));
-        p.y = Math.max(H * 0.42, Math.min(H - p.h - 4, p.y));
       } else if (touch.active) {
         p.targetX = Math.max(0, Math.min(W - p.w, touch.x - p.w / 2));
         p.x += (p.targetX - p.x) * 0.32;

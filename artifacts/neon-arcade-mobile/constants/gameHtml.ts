@@ -775,9 +775,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function applyPowerup(p,type){ if(type==='rapid') p.rapid=8; else if(type==='triple') p.triple=8; else p.shield=8; }
   function movePlayer(p,left,right,touch,dt){
     if(touch.joy && touch.active){
-      p.x+=touch.dx*p.speed*dt; p.y+=touch.dy*p.speed*dt*0.7;
+      p.x+=touch.dx*p.speed*dt;
       p.x=Math.max(4,Math.min(W-p.w-4,p.x));
-      p.y=Math.max(H*0.42,Math.min(H-p.h-4,p.y));
     } else if(touch.active){ p.targetX=Math.max(0,Math.min(W-p.w,touch.x-p.w/2)); p.x+=(p.targetX-p.x)*.32; }
     else { p.x+=((left?-1:0)+(right?1:0))*p.speed*dt; p.x=Math.max(4,Math.min(W-p.w-4,p.x)); }
     p.cd-=dt; p.rapid=Math.max(0,p.rapid-dt); p.triple=Math.max(0,p.triple-dt); p.shield=Math.max(0,p.shield-dt); p.inv=Math.max(0,p.inv-dt);
