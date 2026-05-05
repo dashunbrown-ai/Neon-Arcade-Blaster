@@ -26,59 +26,62 @@ interface Powerup { x: number; y: number; vx: number; vy: number; w: number; h: 
 interface Star { x: number; y: number; s: number; v: number; a: number; }
 
 const SHIPS: Ship[] = [
-  { id: "viper",       name: "VIPER X-1",    cost: 0,      speed: 480, cdMul: 1.00, shape: "arrow",   color: "#00ffff" },
-  { id: "spark",       name: "SPARK",        cost: 80,     speed: 495, cdMul: 0.96, shape: "dart",    color: "#7fffd4" },
-  { id: "glider",      name: "GLIDER",       cost: 160,    speed: 505, cdMul: 0.93, shape: "wing",    color: "#88ff88" },
-  { id: "falcon",      name: "FALCON Z",     cost: 250,    speed: 540, cdMul: 0.80, shape: "wing",    color: "#ff66cc" },
-  { id: "shard",       name: "SHARD",        cost: 340,    speed: 520, cdMul: 0.85, shape: "diamond", color: "#bb88ff" },
-  { id: "pulse",       name: "PULSE",        cost: 480,    speed: 530, cdMul: 0.82, shape: "arrow",   color: "#ffaa00" },
-  { id: "raven",       name: "RAVEN",        cost: 600,    speed: 545, cdMul: 0.78, shape: "wing",    color: "#9966ff" },
-  { id: "phoenix",     name: "PHOENIX",      cost: 700,    speed: 500, cdMul: 0.90, shape: "phoenix", color: "#ff8800" },
-  { id: "comet",       name: "COMET",        cost: 850,    speed: 560, cdMul: 0.76, shape: "dart",    color: "#33ddff" },
-  { id: "orion",       name: "ORION",        cost: 1000,   speed: 555, cdMul: 0.72, shape: "cross",   color: "#ff3377" },
-  { id: "wraith",      name: "WRAITH",       cost: 1200,   speed: 570, cdMul: 0.70, shape: "wing",    color: "#7733ff" },
-  { id: "nova",        name: "NOVA STAR",    cost: 1500,   speed: 560, cdMul: 0.65, shape: "diamond", color: "#ffdd33" },
-  { id: "lynx",        name: "LYNX",         cost: 1800,   speed: 580, cdMul: 0.66, shape: "arrow",   color: "#ffaa55" },
-  { id: "siren",       name: "SIREN",        cost: 2200,   speed: 575, cdMul: 0.64, shape: "phoenix", color: "#ff66ff" },
-  { id: "aether",      name: "AETHER",       cost: 2700,   speed: 585, cdMul: 0.62, shape: "hex",     color: "#66ffcc" },
-  { id: "striker",     name: "STRIKER",      cost: 3300,   speed: 600, cdMul: 0.60, shape: "dart",    color: "#ff5555" },
-  { id: "eclipse",     name: "ECLIPSE",      cost: 4000,   speed: 595, cdMul: 0.58, shape: "ring",    color: "#aa55ff" },
-  { id: "jaguar",      name: "JAGUAR",       cost: 4800,   speed: 615, cdMul: 0.56, shape: "wing",    color: "#ffcc00" },
-  { id: "oracle",      name: "ORACLE",       cost: 5700,   speed: 610, cdMul: 0.55, shape: "diamond", color: "#88ddff" },
-  { id: "tempest",     name: "TEMPEST",      cost: 6700,   speed: 625, cdMul: 0.53, shape: "cross",   color: "#33ff99" },
-  { id: "helix",       name: "HELIX",        cost: 7800,   speed: 620, cdMul: 0.52, shape: "hex",     color: "#cc44ff" },
-  { id: "razor",       name: "RAZOR",        cost: 9000,   speed: 640, cdMul: 0.50, shape: "blade",   color: "#ff2222" },
-  { id: "echo",        name: "ECHO",         cost: 10500,  speed: 635, cdMul: 0.48, shape: "ring",    color: "#22ffee" },
-  { id: "banshee",     name: "BANSHEE",      cost: 12000,  speed: 645, cdMul: 0.47, shape: "phoenix", color: "#ff44aa" },
-  { id: "specter",     name: "SPECTER",      cost: 13500,  speed: 650, cdMul: 0.45, shape: "wing",    color: "#5577ff" },
-  { id: "titan",       name: "TITAN",        cost: 15000,  speed: 630, cdMul: 0.44, shape: "diamond", color: "#ff7700" },
-  { id: "mirage",      name: "MIRAGE",       cost: 16500,  speed: 660, cdMul: 0.43, shape: "hex",     color: "#bbff44" },
-  { id: "vector",      name: "VECTOR",       cost: 18000,  speed: 665, cdMul: 0.42, shape: "arrow",   color: "#44eeff" },
-  { id: "cyclone",     name: "CYCLONE",      cost: 19500,  speed: 670, cdMul: 0.41, shape: "ring",    color: "#ffcc55" },
-  { id: "omen",        name: "OMEN",         cost: 21000,  speed: 675, cdMul: 0.40, shape: "cross",   color: "#9933ff" },
-  { id: "lotus",       name: "LOTUS",        cost: 22500,  speed: 670, cdMul: 0.39, shape: "phoenix", color: "#ff99cc" },
-  { id: "reaper",      name: "REAPER",       cost: 24000,  speed: 680, cdMul: 0.38, shape: "blade",   color: "#cc0044" },
-  { id: "kraken",      name: "KRAKEN",       cost: 26000,  speed: 685, cdMul: 0.37, shape: "diamond", color: "#0088ff" },
-  { id: "volt",        name: "VOLT",         cost: 28000,  speed: 690, cdMul: 0.36, shape: "dart",    color: "#ffff33" },
-  { id: "pyre",        name: "PYRE",         cost: 30000,  speed: 680, cdMul: 0.35, shape: "phoenix", color: "#ff5500" },
-  { id: "aurora",      name: "AURORA",       cost: 32500,  speed: 695, cdMul: 0.34, shape: "hex",     color: "#66ffaa" },
-  { id: "nemesis",     name: "NEMESIS",      cost: 35000,  speed: 700, cdMul: 0.33, shape: "cross",   color: "#ff0066" },
-  { id: "sigma",       name: "SIGMA",        cost: 38000,  speed: 710, cdMul: 0.32, shape: "wing",    color: "#33ffff" },
-  { id: "oblivion",    name: "OBLIVION",     cost: 41000,  speed: 715, cdMul: 0.31, shape: "ring",    color: "#aa00ff" },
-  { id: "galaxy",      name: "GALAXY",       cost: 44000,  speed: 720, cdMul: 0.30, shape: "diamond", color: "#ffaaff" },
-  { id: "inferno",     name: "INFERNO",      cost: 47000,  speed: 725, cdMul: 0.29, shape: "phoenix", color: "#ff3300" },
-  { id: "singularity", name: "SINGULARITY",  cost: 50000,  speed: 730, cdMul: 0.28, shape: "hex",     color: "#ffffff" },
-  { id: "monarch",     name: "MONARCH",      cost: 55000,  speed: 735, cdMul: 0.27, shape: "cross",   color: "#ffd700" },
-  { id: "leviathan",   name: "LEVIATHAN",    cost: 60000,  speed: 740, cdMul: 0.26, shape: "blade",   color: "#1e90ff" },
-  { id: "apex",        name: "APEX",         cost: 68000,  speed: 750, cdMul: 0.25, shape: "dart",    color: "#ff88ff" },
-  { id: "obelisk",     name: "OBELISK",      cost: 75000,  speed: 745, cdMul: 0.24, shape: "diamond", color: "#88ffcc" },
-  { id: "starlord",    name: "STARLORD",     cost: 84000,  speed: 760, cdMul: 0.23, shape: "wing",    color: "#ff5599" },
-  { id: "celestial",   name: "CELESTIAL",    cost: 92000,  speed: 765, cdMul: 0.22, shape: "phoenix", color: "#ccaaff" },
-  { id: "voidking",    name: "VOID KING",    cost: 99000,  speed: 770, cdMul: 0.21, shape: "ring",    color: "#9d00ff" },
-  { id: "omega",       name: "OMEGA-X",      cost: 120000, speed: 780, cdMul: 0.20, shape: "blade",   color: "#ff00ff" },
+  { id: "viper",       name: "VIPER X-1",    cost: 0,      speed: 480, cdMul: 1.00, shape: "arrow",     color: "#00ffff" },
+  { id: "spark",       name: "SPARK",        cost: 80,     speed: 495, cdMul: 0.96, shape: "dart",      color: "#7fffd4" },
+  { id: "glider",      name: "GLIDER",       cost: 160,    speed: 505, cdMul: 0.93, shape: "wing",      color: "#88ff88" },
+  { id: "falcon",      name: "FALCON Z",     cost: 250,    speed: 540, cdMul: 0.80, shape: "rocket",    color: "#ff66cc" },
+  { id: "shard",       name: "SHARD",        cost: 340,    speed: 520, cdMul: 0.85, shape: "diamond",   color: "#bb88ff" },
+  { id: "pulse",       name: "PULSE",        cost: 480,    speed: 530, cdMul: 0.82, shape: "star",      color: "#ffaa00" },
+  { id: "raven",       name: "RAVEN",        cost: 600,    speed: 545, cdMul: 0.78, shape: "ghost",     color: "#9966ff" },
+  { id: "phoenix",     name: "PHOENIX",      cost: 700,    speed: 500, cdMul: 0.90, shape: "phoenix",   color: "#ff8800" },
+  { id: "comet",       name: "COMET",        cost: 850,    speed: 560, cdMul: 0.76, shape: "fish",      color: "#33ddff" },
+  { id: "orion",       name: "ORION",        cost: 1000,   speed: 555, cdMul: 0.72, shape: "cross",     color: "#ff3377" },
+  { id: "wraith",      name: "WRAITH",       cost: 1200,   speed: 570, cdMul: 0.70, shape: "alien",     color: "#7733ff" },
+  { id: "nova",        name: "NOVA STAR",    cost: 1500,   speed: 560, cdMul: 0.65, shape: "ufo",       color: "#ffdd33" },
+  { id: "lynx",        name: "LYNX",         cost: 1800,   speed: 580, cdMul: 0.66, shape: "cat",       color: "#ffaa55" },
+  { id: "siren",       name: "SIREN",        cost: 2200,   speed: 575, cdMul: 0.64, shape: "jellyfish", color: "#ff66ff" },
+  { id: "aether",      name: "AETHER",       cost: 2700,   speed: 585, cdMul: 0.62, shape: "hex",       color: "#66ffcc" },
+  { id: "striker",     name: "STRIKER",      cost: 3300,   speed: 600, cdMul: 0.60, shape: "skull",     color: "#ff5555" },
+  { id: "eclipse",     name: "ECLIPSE",      cost: 4000,   speed: 595, cdMul: 0.58, shape: "ring",      color: "#aa55ff" },
+  { id: "jaguar",      name: "JAGUAR",       cost: 4800,   speed: 615, cdMul: 0.56, shape: "owl",       color: "#ffcc00" },
+  { id: "oracle",      name: "ORACLE",       cost: 5700,   speed: 610, cdMul: 0.55, shape: "heart",     color: "#88ddff" },
+  { id: "tempest",     name: "TEMPEST",      cost: 6700,   speed: 625, cdMul: 0.53, shape: "crab",      color: "#33ff99" },
+  { id: "helix",       name: "HELIX",        cost: 7800,   speed: 620, cdMul: 0.52, shape: "mushroom",  color: "#cc44ff" },
+  { id: "razor",       name: "RAZOR",        cost: 9000,   speed: 640, cdMul: 0.50, shape: "blade",     color: "#ff2222" },
+  { id: "echo",        name: "ECHO",         cost: 10500,  speed: 635, cdMul: 0.48, shape: "dart",      color: "#22ffee" },
+  { id: "banshee",     name: "BANSHEE",      cost: 12000,  speed: 645, cdMul: 0.47, shape: "phoenix",   color: "#ff44aa" },
+  { id: "specter",     name: "SPECTER",      cost: 13500,  speed: 650, cdMul: 0.45, shape: "ghost",     color: "#5577ff" },
+  { id: "titan",       name: "TITAN",        cost: 15000,  speed: 630, cdMul: 0.44, shape: "robot",     color: "#ff7700" },
+  { id: "mirage",      name: "MIRAGE",       cost: 16500,  speed: 660, cdMul: 0.43, shape: "alien",     color: "#bbff44" },
+  { id: "vector",      name: "VECTOR",       cost: 18000,  speed: 665, cdMul: 0.42, shape: "arrow",     color: "#44eeff" },
+  { id: "cyclone",     name: "CYCLONE",      cost: 19500,  speed: 670, cdMul: 0.41, shape: "ring",      color: "#ffcc55" },
+  { id: "omen",        name: "OMEN",         cost: 21000,  speed: 675, cdMul: 0.40, shape: "cross",     color: "#9933ff" },
+  { id: "lotus",       name: "LOTUS",        cost: 22500,  speed: 670, cdMul: 0.39, shape: "heart",     color: "#ff99cc" },
+  { id: "reaper",      name: "REAPER",       cost: 24000,  speed: 680, cdMul: 0.38, shape: "skull",     color: "#cc0044" },
+  { id: "kraken",      name: "KRAKEN",       cost: 26000,  speed: 685, cdMul: 0.37, shape: "crab",      color: "#0088ff" },
+  { id: "volt",        name: "VOLT",         cost: 28000,  speed: 690, cdMul: 0.36, shape: "wing",      color: "#ffff33" },
+  { id: "pyre",        name: "PYRE",         cost: 30000,  speed: 680, cdMul: 0.35, shape: "rocket",    color: "#ff5500" },
+  { id: "aurora",      name: "AURORA",       cost: 32500,  speed: 695, cdMul: 0.34, shape: "jellyfish", color: "#66ffaa" },
+  { id: "nemesis",     name: "NEMESIS",      cost: 35000,  speed: 700, cdMul: 0.33, shape: "dog",       color: "#ff0066" },
+  { id: "sigma",       name: "SIGMA",        cost: 38000,  speed: 710, cdMul: 0.32, shape: "ufo",       color: "#33ffff" },
+  { id: "oblivion",    name: "OBLIVION",     cost: 41000,  speed: 715, cdMul: 0.31, shape: "ghost",     color: "#aa00ff" },
+  { id: "galaxy",      name: "GALAXY",       cost: 44000,  speed: 720, cdMul: 0.30, shape: "diamond",   color: "#ffaaff" },
+  { id: "inferno",     name: "INFERNO",      cost: 47000,  speed: 725, cdMul: 0.29, shape: "rocket",    color: "#ff3300" },
+  { id: "singularity", name: "SINGULARITY",  cost: 50000,  speed: 730, cdMul: 0.28, shape: "star",      color: "#ffffff" },
+  { id: "monarch",     name: "MONARCH",      cost: 55000,  speed: 735, cdMul: 0.27, shape: "owl",       color: "#ffd700" },
+  { id: "leviathan",   name: "LEVIATHAN",    cost: 60000,  speed: 740, cdMul: 0.26, shape: "fish",      color: "#1e90ff" },
+  { id: "apex",        name: "APEX",         cost: 68000,  speed: 750, cdMul: 0.25, shape: "dart",      color: "#ff88ff" },
+  { id: "obelisk",     name: "OBELISK",      cost: 75000,  speed: 745, cdMul: 0.24, shape: "robot",     color: "#88ffcc" },
+  { id: "starlord",    name: "STARLORD",     cost: 84000,  speed: 760, cdMul: 0.23, shape: "person",    color: "#ff5599" },
+  { id: "celestial",   name: "CELESTIAL",    cost: 92000,  speed: 765, cdMul: 0.22, shape: "alien",     color: "#ccaaff" },
+  { id: "voidking",    name: "VOID KING",    cost: 99000,  speed: 770, cdMul: 0.21, shape: "skull",     color: "#9d00ff" },
+  { id: "omega",       name: "OMEGA-X",      cost: 120000, speed: 780, cdMul: 0.20, shape: "blade",     color: "#ff00ff" },
 ];
 
-const SHIP_SHAPES_GEN = ["arrow","dart","wing","diamond","phoenix","cross","hex","ring","blade"];
+// Procedural ship generator pulls from a wide pool: classic geometric ship
+// silhouettes mixed with creatures, people, ghosts, UFOs, rockets etc. so the
+// hangar feels eclectic instead of repeating one shape.
+const SHIP_SHAPES_GEN = ["arrow","dart","wing","diamond","phoenix","cross","hex","ring","blade","star","heart","cat","dog","person","ufo","rocket","ghost","alien","fish","crab","robot","skull","owl","jellyfish","mushroom"];
 const SHIP_PAL_GEN = ["#00ffff","#ff66cc","#ffaa00","#9966ff","#ffdd33","#ff5555","#33ff99","#cc44ff","#22ffee","#88ddff","#ff44aa","#5577ff","#ff7700","#bbff44","#44eeff","#ffcc55","#9933ff","#ff99cc","#7fffd4","#ff8800","#33ddff","#bb88ff","#7733ff","#ffaa55","#ff66ff","#66ffcc","#aa55ff","#ffcc00","#ff2222","#aa00ff","#ffaaff","#ff3300","#ffffff","#ffd700","#1e90ff","#ff88ff","#88ffcc","#ff5599","#ccaaff","#9d00ff","#ff00ff"];
 const SHIP_PRE = ["NOVA","RIFT","VEIL","CORE","PYRO","ION","HALO","CRUX","VEX","HEX","LUX","OMNI","ARC","XEN","VORT","APEX","LATH","MORN","VULC","ASTR","ZEN","TYR","LUMEN","GRAV","XAR","QUASR","REIGN","GAUSS","HYDRA","GLYPH","RUNE","PRIME","ULTRA","HYPER","VANTA","SAGA","ZENITH","ORB","CHRON","TANGO","PROXY","MERC","SOL","ASTRA","VEGA","PROCYON","ALTAIR","RIGEL","SIRIUS","POLARIS","BETA","GAMMA","DELTA","THETA","KAPPA","OMICRON","SIGMA-X","TAU","PHI","PSI","OMEGA-Z"];
 function _shHash(n: number, m: number): number { let x = (n | 0) * 2654435761; x = (x ^ (x >>> 13)) * 1664525 + 1013904223; return Math.abs(x | 0) % m; }
@@ -99,76 +102,176 @@ function getShip(id: string): Ship { const i = shipIndexOfId(id); return i >= 0 
 
 function drawShipShape(ctx: CanvasRenderingContext2D, w: number, h: number, color: string, shape: string) {
   ctx.fillStyle = color; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
-  ctx.beginPath();
-  if (shape === "wing") {
-    ctx.moveTo(0, -h * 0.5);
-    ctx.lineTo(-w * 0.55, h * 0.42);
-    ctx.lineTo(-w * 0.3, h * 0.5);
-    ctx.lineTo(-w * 0.1, h * 0.28);
-    ctx.lineTo(w * 0.1, h * 0.28);
-    ctx.lineTo(w * 0.3, h * 0.5);
-    ctx.lineTo(w * 0.55, h * 0.42);
-  } else if (shape === "phoenix") {
-    ctx.moveTo(0, -h * 0.55);
-    ctx.lineTo(-w * 0.3, -h * 0.05);
-    ctx.lineTo(-w * 0.5, h * 0.5);
-    ctx.lineTo(-w * 0.15, h * 0.32);
-    ctx.lineTo(0, h * 0.5);
-    ctx.lineTo(w * 0.15, h * 0.32);
-    ctx.lineTo(w * 0.5, h * 0.5);
-    ctx.lineTo(w * 0.3, -h * 0.05);
-  } else if (shape === "diamond") {
-    ctx.moveTo(0, -h * 0.55);
-    ctx.lineTo(-w * 0.45, 0);
-    ctx.lineTo(-w * 0.18, h * 0.4);
-    ctx.lineTo(0, h * 0.5);
-    ctx.lineTo(w * 0.18, h * 0.4);
-    ctx.lineTo(w * 0.45, 0);
-  } else if (shape === "dart") {
-    ctx.moveTo(0, -h * 0.58);
-    ctx.lineTo(-w * 0.22, h * 0.5);
-    ctx.lineTo(0, h * 0.28);
-    ctx.lineTo(w * 0.22, h * 0.5);
-  } else if (shape === "cross") {
-    ctx.moveTo(-w * 0.5, -h * 0.5);
-    ctx.lineTo(0, -h * 0.18);
-    ctx.lineTo(w * 0.5, -h * 0.5);
-    ctx.lineTo(w * 0.18, 0);
-    ctx.lineTo(w * 0.5, h * 0.5);
-    ctx.lineTo(0, h * 0.18);
-    ctx.lineTo(-w * 0.5, h * 0.5);
-    ctx.lineTo(-w * 0.18, 0);
-  } else if (shape === "hex") {
-    ctx.moveTo(0, -h * 0.5);
-    ctx.lineTo(w * 0.43, -h * 0.25);
-    ctx.lineTo(w * 0.43, h * 0.25);
-    ctx.lineTo(0, h * 0.5);
-    ctx.lineTo(-w * 0.43, h * 0.25);
-    ctx.lineTo(-w * 0.43, -h * 0.25);
-  } else if (shape === "ring") {
-    ctx.moveTo(0, -h * 0.5);
-    ctx.lineTo(w * 0.4, -h * 0.3);
-    ctx.lineTo(w * 0.5, h * 0.1);
-    ctx.lineTo(w * 0.25, h * 0.5);
-    ctx.lineTo(-w * 0.25, h * 0.5);
-    ctx.lineTo(-w * 0.5, h * 0.1);
-    ctx.lineTo(-w * 0.4, -h * 0.3);
-  } else if (shape === "blade") {
-    ctx.moveTo(0, -h * 0.6);
-    ctx.lineTo(-w * 0.18, -h * 0.1);
-    ctx.lineTo(-w * 0.4, h * 0.5);
-    ctx.lineTo(-w * 0.05, h * 0.3);
-    ctx.lineTo(w * 0.05, h * 0.3);
-    ctx.lineTo(w * 0.4, h * 0.5);
-    ctx.lineTo(w * 0.18, -h * 0.1);
-  } else {
-    ctx.moveTo(0, -h * 0.52);
-    ctx.lineTo(-w * 0.48, h * 0.48);
-    ctx.lineTo(-w * 0.20, h * 0.28);
-    ctx.lineTo(w * 0.20, h * 0.28);
-    ctx.lineTo(w * 0.48, h * 0.48);
+  const fs = () => { ctx.fill(); ctx.stroke(); };
+  const poly = (pts: number[]) => {
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i += 2) {
+      if (i === 0) ctx.moveTo(pts[0], pts[1]); else ctx.lineTo(pts[i], pts[i + 1]);
+    }
+    ctx.closePath(); fs();
+  };
+  const circ = (x: number, y: number, r: number) => { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.closePath(); fs(); };
+  const dot = (x: number, y: number, r: number, col?: string) => {
+    ctx.save(); ctx.fillStyle = col || "#000";
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  };
+
+  // Classic geometric ship silhouettes.
+  if (shape === "wing")    { poly([0, -h * .5, -w * .55, h * .42, -w * .3, h * .5, -w * .1, h * .28, w * .1, h * .28, w * .3, h * .5, w * .55, h * .42]); return; }
+  if (shape === "phoenix") { poly([0, -h * .55, -w * .3, -h * .05, -w * .5, h * .5, -w * .15, h * .32, 0, h * .5, w * .15, h * .32, w * .5, h * .5, w * .3, -h * .05]); return; }
+  if (shape === "diamond") { poly([0, -h * .55, -w * .45, 0, -w * .18, h * .4, 0, h * .5, w * .18, h * .4, w * .45, 0]); return; }
+  if (shape === "dart")    { poly([0, -h * .58, -w * .22, h * .5, 0, h * .28, w * .22, h * .5]); return; }
+  if (shape === "cross")   { poly([-w * .5, -h * .5, 0, -h * .18, w * .5, -h * .5, w * .18, 0, w * .5, h * .5, 0, h * .18, -w * .5, h * .5, -w * .18, 0]); return; }
+  if (shape === "hex")     { poly([0, -h * .5, w * .43, -h * .25, w * .43, h * .25, 0, h * .5, -w * .43, h * .25, -w * .43, -h * .25]); return; }
+  if (shape === "ring")    { poly([0, -h * .5, w * .4, -h * .3, w * .5, h * .1, w * .25, h * .5, -w * .25, h * .5, -w * .5, h * .1, -w * .4, -h * .3]); return; }
+  if (shape === "blade")   { poly([0, -h * .6, -w * .18, -h * .1, -w * .4, h * .5, -w * .05, h * .3, w * .05, h * .3, w * .4, h * .5, w * .18, -h * .1]); return; }
+  if (shape === "star") {
+    const pts: number[] = [];
+    for (let si = 0; si < 10; si++) {
+      const sang = -Math.PI / 2 + si * Math.PI / 5;
+      const sr = (si % 2 === 0) ? h * .5 : h * .22;
+      pts.push(Math.cos(sang) * sr * (w / h), Math.sin(sang) * sr);
+    }
+    poly(pts); return;
   }
-  ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (shape === "heart") {
+    ctx.beginPath(); ctx.moveTo(0, h * .5);
+    ctx.bezierCurveTo(w * .6, h * .05, w * .5, -h * .5, 0, -h * .15);
+    ctx.bezierCurveTo(-w * .5, -h * .5, -w * .6, h * .05, 0, h * .5);
+    ctx.closePath(); fs(); return;
+  }
+
+  // Creative non-ship silhouettes — keeps the hangar feeling eclectic.
+  if (shape === "cat") {
+    poly([-w * .45, -h * .05, -w * .3, -h * .5, -w * .1, -h * .18]);
+    poly([w * .45, -h * .05, w * .3, -h * .5, w * .1, -h * .18]);
+    circ(0, h * .08, Math.min(w, h) * .4);
+    dot(-w * .15, 0, w * .05); dot(w * .15, 0, w * .05);
+    poly([0, h * .12, -w * .05, h * .18, w * .05, h * .18]);
+    return;
+  }
+  if (shape === "dog") {
+    poly([-w * .45, h * .1, -w * .45, h * .3, w * .3, h * .3, w * .3, h * .1]);
+    poly([w * .2, -h * .05, w * .55, -h * .05, w * .55, h * .18, w * .2, h * .18]);
+    poly([w * .55, h * .05, w * .65, h * .05, w * .65, h * .18, w * .55, h * .18]);
+    poly([w * .25, -h * .05, w * .35, -h * .3, w * .45, -h * .05]);
+    poly([-w * .42, h * .3, -w * .32, h * .3, -w * .32, h * .5, -w * .42, h * .5]);
+    poly([w * .18, h * .3, w * .28, h * .3, w * .28, h * .5, w * .18, h * .5]);
+    poly([-w * .45, h * .05, -w * .6, -h * .15, -w * .5, -h * .05]);
+    dot(w * .45, h * .05, w * .03);
+    return;
+  }
+  if (shape === "person") {
+    circ(0, -h * .3, h * .18);
+    poly([-w * .18, -h * .12, w * .18, -h * .12, w * .18, h * .18, -w * .18, h * .18]);
+    poly([-w * .18, -h * .1, -w * .4, h * .05, -w * .32, h * .12, -w * .18, 0]);
+    poly([w * .18, -h * .1, w * .4, h * .05, w * .32, h * .12, w * .18, 0]);
+    poly([-w * .16, h * .18, -w * .04, h * .18, -w * .04, h * .5, -w * .16, h * .5]);
+    poly([w * .04, h * .18, w * .16, h * .18, w * .16, h * .5, w * .04, h * .5]);
+    return;
+  }
+  if (shape === "ufo") {
+    ctx.beginPath(); ctx.ellipse(0, h * .1, w * .55, h * .18, 0, 0, Math.PI * 2); ctx.closePath(); fs();
+    ctx.beginPath(); ctx.ellipse(0, -h * .05, w * .28, h * .22, 0, Math.PI, 0); ctx.closePath(); fs();
+    dot(-w * .3, h * .12, w * .04, "#fff"); dot(0, h * .18, w * .04, "#fff"); dot(w * .3, h * .12, w * .04, "#fff");
+    return;
+  }
+  if (shape === "rocket") {
+    poly([0, -h * .55, -w * .18, -h * .15, w * .18, -h * .15]);
+    poly([-w * .18, -h * .15, w * .18, -h * .15, w * .18, h * .3, -w * .18, h * .3]);
+    poly([-w * .18, h * .15, -w * .42, h * .45, -w * .18, h * .4]);
+    poly([w * .18, h * .15, w * .42, h * .45, w * .18, h * .4]);
+    dot(0, -h * .02, w * .08, "#fff");
+    return;
+  }
+  if (shape === "ghost") {
+    ctx.beginPath();
+    ctx.moveTo(-w * .45, h * .4); ctx.lineTo(-w * .45, -h * .1);
+    ctx.bezierCurveTo(-w * .45, -h * .6, w * .45, -h * .6, w * .45, -h * .1);
+    ctx.lineTo(w * .45, h * .4); ctx.lineTo(w * .3, h * .28); ctx.lineTo(w * .15, h * .45);
+    ctx.lineTo(0, h * .28); ctx.lineTo(-w * .15, h * .45); ctx.lineTo(-w * .3, h * .28);
+    ctx.closePath(); fs();
+    dot(-w * .15, -h * .15, w * .07); dot(w * .15, -h * .15, w * .07);
+    return;
+  }
+  if (shape === "alien") {
+    ctx.beginPath(); ctx.ellipse(0, -h * .1, w * .4, h * .4, 0, 0, Math.PI * 2); ctx.closePath(); fs();
+    poly([-w * .18, h * .25, w * .18, h * .25, w * .1, h * .5, -w * .1, h * .5]);
+    ctx.save(); ctx.fillStyle = "#000";
+    ctx.beginPath(); ctx.ellipse(-w * .15, -h * .12, w * .1, h * .06, Math.PI * 0.15, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(w * .15, -h * .12, w * .1, h * .06, -Math.PI * 0.15, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    return;
+  }
+  if (shape === "fish") {
+    ctx.beginPath(); ctx.ellipse(-w * .05, 0, w * .4, h * .28, 0, 0, Math.PI * 2); ctx.closePath(); fs();
+    poly([w * .3, 0, w * .55, -h * .3, w * .55, h * .3]);
+    poly([-w * .05, -h * .25, w * .1, -h * .4, w * .15, -h * .22]);
+    dot(-w * .25, -h * .05, w * .04);
+    return;
+  }
+  if (shape === "crab") {
+    ctx.beginPath(); ctx.ellipse(0, h * .05, w * .4, h * .25, 0, 0, Math.PI * 2); ctx.closePath(); fs();
+    poly([-w * .4, 0, -w * .55, -h * .2, -w * .4, -h * .3, -w * .32, -h * .15, -w * .42, -h * .1]);
+    poly([w * .4, 0, w * .55, -h * .2, w * .4, -h * .3, w * .32, -h * .15, w * .42, -h * .1]);
+    ctx.beginPath(); ctx.moveTo(-w * .1, -h * .15); ctx.lineTo(-w * .12, -h * .35); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w * .1, -h * .15); ctx.lineTo(w * .12, -h * .35); ctx.stroke();
+    dot(-w * .12, -h * .38, w * .05); dot(w * .12, -h * .38, w * .05);
+    ctx.beginPath(); ctx.moveTo(-w * .3, h * .2); ctx.lineTo(-w * .45, h * .45); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-w * .15, h * .25); ctx.lineTo(-w * .25, h * .5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w * .3, h * .2); ctx.lineTo(w * .45, h * .45); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(w * .15, h * .25); ctx.lineTo(w * .25, h * .5); ctx.stroke();
+    return;
+  }
+  if (shape === "robot") {
+    ctx.beginPath(); ctx.moveTo(0, -h * .4); ctx.lineTo(0, -h * .55); ctx.stroke();
+    dot(0, -h * .58, w * .05, color);
+    poly([-w * .3, -h * .4, w * .3, -h * .4, w * .3, -h * .1, -w * .3, -h * .1]);
+    dot(-w * .15, -h * .25, w * .06, "#fff"); dot(w * .15, -h * .25, w * .06, "#fff");
+    poly([-w * .4, -h * .05, w * .4, -h * .05, w * .4, h * .35, -w * .4, h * .35]);
+    poly([-w * .25, h * .35, -w * .1, h * .35, -w * .1, h * .5, -w * .25, h * .5]);
+    poly([w * .1, h * .35, w * .25, h * .35, w * .25, h * .5, w * .1, h * .5]);
+    return;
+  }
+  if (shape === "skull") {
+    ctx.beginPath(); ctx.arc(0, -h * .05, Math.min(w, h) * .42, Math.PI, 0, false);
+    ctx.lineTo(w * .3, h * .2); ctx.lineTo(-w * .3, h * .2); ctx.closePath(); fs();
+    poly([-w * .25, h * .2, w * .25, h * .2, w * .15, h * .42, -w * .15, h * .42]);
+    dot(-w * .15, -h * .1, w * .09); dot(w * .15, -h * .1, w * .09);
+    poly([0, 0, -w * .05, h * .12, w * .05, h * .12]);
+    return;
+  }
+  if (shape === "owl") {
+    ctx.beginPath(); ctx.ellipse(0, h * .05, w * .42, h * .45, 0, 0, Math.PI * 2); ctx.closePath(); fs();
+    poly([-w * .4, -h * .3, -w * .25, -h * .5, -w * .18, -h * .3]);
+    poly([w * .4, -h * .3, w * .25, -h * .5, w * .18, -h * .3]);
+    dot(-w * .18, -h * .1, w * .13, "#fff"); dot(w * .18, -h * .1, w * .13, "#fff");
+    dot(-w * .18, -h * .1, w * .06); dot(w * .18, -h * .1, w * .06);
+    poly([0, 0, -w * .07, h * .12, w * .07, h * .12]);
+    return;
+  }
+  if (shape === "jellyfish") {
+    ctx.beginPath(); ctx.arc(0, -h * .05, w * .42, Math.PI, 0, false);
+    ctx.lineTo(w * .42, h * .05); ctx.lineTo(-w * .42, h * .05); ctx.closePath(); fs();
+    const ts = [-w * .3, -w * .15, 0, w * .15, w * .3];
+    for (let ti = 0; ti < ts.length; ti++) {
+      const tx = ts[ti];
+      ctx.beginPath(); ctx.moveTo(tx, h * .05);
+      ctx.bezierCurveTo(tx - w * .05, h * .2, tx + w * .05, h * .35, tx, h * .5);
+      ctx.stroke();
+    }
+    return;
+  }
+  if (shape === "mushroom") {
+    ctx.beginPath(); ctx.arc(0, 0, w * .45, Math.PI, 0, false);
+    ctx.lineTo(w * .45, h * .05); ctx.lineTo(-w * .45, h * .05); ctx.closePath(); fs();
+    poly([-w * .18, h * .05, w * .18, h * .05, w * .18, h * .45, -w * .18, h * .45]);
+    dot(-w * .18, -h * .15, w * .06, "#fff"); dot(w * .15, -h * .1, w * .06, "#fff"); dot(0, -h * .25, w * .05, "#fff");
+    return;
+  }
+
+  // Default: arrow
+  poly([0, -h * .52, -w * .48, h * .48, -w * .20, h * .28, w * .20, h * .28, w * .48, h * .48]);
 }
 
 export default function NeonArcadeGame() {
