@@ -446,6 +446,13 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     else if(state==='paused'){ state='playing'; pausedOv.classList.add('hidden'); }
   }
   function returnToMenu(){
+    if((state==='playing'||state==='paused')&&p1){
+      var totalScore=(p1?p1.score:0)+(gameMode==='battle'&&p2?p2.score:0);
+      var earned=Math.floor(totalScore/10);
+      if(earned>0) credits+=earned;
+      if(gameMode==='solo'){ var s=p1.score; if(s>highScore){ highScore=s; localStorage.setItem('neonArcadeHigh',String(s)); } }
+      saveProgress(); hiStart.textContent=String(highScore);
+    }
     state='start'; gameoverOv.classList.add('hidden'); pausedOv.classList.add('hidden');
     startOv.classList.remove('hidden'); soloHUD.style.display=''; battleHUD.style.display='none'; if(autoBarEl) autoBarEl.style.display='none'; powerBar.style.display='none'; updateCreditsUI();
     teardownWS();

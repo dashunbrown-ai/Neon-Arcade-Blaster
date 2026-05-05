@@ -768,6 +768,17 @@ export default function NeonArcadeGame() {
     }
 
     function returnToMenu() {
+      if ((state === "playing" || state === "paused") && p1) {
+        const totalScore = (p1?.score || 0) + (gameMode === "battle" ? (p2?.score || 0) : 0);
+        const earned = Math.floor(totalScore / 10);
+        if (earned > 0) credits += earned;
+        if (gameMode === "solo") {
+          const s = p1.score;
+          if (s > highScore) { highScore = s; localStorage.setItem("neonArcadeHigh", String(s)); }
+        }
+        saveProgress();
+        highStart.textContent = String(highScore);
+      }
       state = "start";
       gameoverOverlay.classList.add("hidden");
       pausedOverlay.classList.add("hidden");
