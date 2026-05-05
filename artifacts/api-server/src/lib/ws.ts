@@ -10,6 +10,22 @@ interface Room {
 }
 
 const rooms = new Map<string, Room>();
+
+export function listOpenRooms(): { code: string; age: number }[] {
+  const now = Date.now();
+  const out: { code: string; age: number }[] = [];
+  for (const [code, room] of rooms) {
+    if (
+      !room.client &&
+      room.host &&
+      room.host.readyState === room.host.OPEN
+    ) {
+      out.push({ code, age: Math.floor((now - room.created) / 1000) });
+    }
+  }
+  out.sort((a, b) => a.age - b.age);
+  return out.slice(0, 20);
+}
 const ALPH = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 function genCode(): string {

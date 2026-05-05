@@ -18,8 +18,20 @@ function getWsUrl(): string {
   return "";
 }
 
+function getApiBase(): string {
+  const domain = process.env.EXPO_PUBLIC_DOMAIN;
+  if (domain) return `https://${domain}`;
+  if (Platform.OS === "web" && typeof window !== "undefined" && window.location) {
+    return `${window.location.protocol}//${window.location.host}`;
+  }
+  return "";
+}
+
 function buildHtml(): string {
-  return GAME_HTML.replace("__WS_URL__", getWsUrl());
+  return GAME_HTML.replace("__WS_URL__", getWsUrl()).replace(
+    "__API_URL__",
+    getApiBase(),
+  );
 }
 
 function WebGame() {

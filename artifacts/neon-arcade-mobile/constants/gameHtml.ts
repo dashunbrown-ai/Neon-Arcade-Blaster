@@ -122,7 +122,14 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <div id="onlineMain">
     <button id="onlineHostBtn" class="nbtn nbtn-o">&#127968; HOST GAME</button>
     <div class="online-box">
-      <div>JOIN A FRIEND'S GAME:</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span>OPEN ROOMS</span>
+        <button id="lobbyRefreshBtn" class="nbtn" style="padding:4px 8px;font-size:8px;margin:0;">&#8635;</button>
+      </div>
+      <div id="lobbyList" style="margin-top:6px;max-height:120px;overflow-y:auto;font-size:10px;color:#8ff;">Loading...</div>
+    </div>
+    <div class="online-box">
+      <div>JOIN BY CODE:</div>
       <input id="onlineCodeInput" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" />
       <div class="online-row"><button id="onlineJoinBtn" class="nbtn nbtn-o">JOIN</button></div>
     </div>
@@ -143,6 +150,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 <script>
 (function(){
   var WS_URL='__WS_URL__';
+  var API_URL='__API_URL__';
   var SHIPS=[
     {id:'viper',name:'VIPER X-1',cost:0,speed:480,cdMul:1.00,shape:'arrow',color:'#00ffff'},
     {id:'falcon',name:'FALCON Z',cost:250,speed:540,cdMul:0.80,shape:'wing',color:'#ff66cc'},
@@ -371,6 +379,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function endGame(winner){
     if(state==='gameover') return;
     state='gameover';
+    // Send gameover even when winner is empty so the peer can stop cleanly.
     if(onlineRole==='host' && ws && ws.readyState===1){ try{ ws.send(JSON.stringify({t:'evt',k:'gameover',w:winner||null})); }catch(e){} }
     var totalScore=(p1?p1.score:0)+(gameMode==='battle'&&p2?p2.score:0);
     var earned=Math.floor(totalScore/10);
@@ -409,10 +418,12 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     enemies.push({type:isAlien?'alien':'asteroid',x:rand(size,W-size)-size/2,y:-size-10,w:size,h:size,vx:0,vy:rand(80,140)+level*14,hp:isAlien?1:level>2?3:2,rot:0,rs:rand(-2,2),phase:Math.random()*6.28,wob:isAlien?rand(30,50):14,pts:isAlien?20:15,poly:poly});
   }
   function spawnBoss(){
-    var size=Math.max(80,Math.min(220,W*.25));
-    var hp=level*8, speed=80+level*6;
+    var tier=Math.floor(level/5);
+    var size=Math.max(80,Math.min(260,W*.22+tier*18));
+    var hp=level*10+tier*tier*25;
+    var speed=80+level*10+tier*30;
     var poly=[]; for(var i=0;i<12;i++) poly.push(.85+Math.random()*.25);
-    enemies.push({type:'boss',x:W/2-size/2,y:60,w:size,h:size,vx:Math.random()<.5?speed:-speed,vy:0,hp:hp,rot:0,rs:.4,phase:0,wob:18,pts:level*100,poly:poly});
+    enemies.push({type:'boss',x:W/2-size/2,y:60,w:size,h:size,vx:Math.random()<.5?speed:-speed,vy:0,hp:hp,rot:0,rs:.4+tier*.15,phase:0,wob:18+tier*4,pts:level*100+tier*200,poly:poly});
     shake=Math.max(shake,24); explode(W/2,80,'#ffdd33',60); playExplode();
   }
   function applyPowerup(p,type){ if(type==='rapid') p.rapid=8; else if(type==='triple') p.triple=8; else p.shield=8; }
@@ -485,7 +496,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       if(p2Alive){
         var fauxTouch={active:true,x:netRemoteInput.x*W};
         movePlayer(p2,false,false,fauxTouch,dt);
-        if(netRemoteInput.shoot&&p2.cd<=0){ shootPlayer(p2,'p2'); }
+        if((netRemoteInput.shoot||true)&&p2.cd<=0){ shootPlayer(p2,'p2'); }
       }
     } else {
       if(p2Alive){
@@ -493,7 +504,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
         if((keys['Enter']||keys['ShiftRight']||keys['ShiftLeft']||autoFire||p2.justShot)&&p2.cd<=0){ shootPlayer(p2,'p2'); p2.justShot=false; }
       }
     }
-    if(p1Alive&&(keys['Space']||autoFire||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
+    var autoOnline=!!onlineRole;
+    if(p1Alive&&(keys['Space']||autoFire||autoOnline||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
     for(var i=bullets.length-1;i>=0;i--){ var b=bullets[i]; b.x+=b.vx*dt;b.y+=b.vy*dt; if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20) bullets.splice(i,1); }
     enemyTimer-=dt;
     if(enemyTimer<=0){ enemyTimer=Math.max(.4,1.5-level*.09); spawnBattleEnemy(); if(level>2&&Math.random()<.3) spawnBattleEnemy(); }
@@ -715,8 +727,42 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     onlineStatus.textContent=''; onlineRoomBox.classList.add('hidden'); onlineMain.style.display='';
     onlineCodeInput.value='';
     startOv.classList.add('hidden'); onlineOv.classList.remove('hidden');
+    refreshLobby();
+    if(!lobbyTimer) lobbyTimer=setInterval(function(){
+      if(!onlineOv.classList.contains('hidden')&&!onlineRole) refreshLobby();
+    },4000);
   }
-  function closeOnline(){ onlineOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
+  function closeOnline(){
+    onlineOv.classList.add('hidden'); startOv.classList.remove('hidden');
+    if(lobbyTimer){ clearInterval(lobbyTimer); lobbyTimer=null; }
+  }
+  var lobbyTimer=null;
+  function refreshLobby(){
+    var listEl=$('lobbyList'); if(!listEl) return;
+    if(!API_URL){ listEl.textContent='(lobby unavailable)'; return; }
+    fetch(API_URL+'/api/rooms').then(function(r){return r.json();}).then(function(d){
+      var rooms=(d&&d.rooms)||[];
+      if(!rooms.length){ listEl.innerHTML='<span style="color:#888;">No open rooms — host one!</span>'; return; }
+      var html='';
+      for(var i=0;i<rooms.length;i++){
+        var r=rooms[i];
+        html+='<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(0,255,255,0.15);">'
+          +'<span style="color:#0ff;letter-spacing:3px;font-size:14px;">'+r.code+'</span>'
+          +'<span style="color:#666;font-size:8px;">'+r.age+'s ago</span>'
+          +'<button class="nbtn nbtn-o lobby-join-btn" data-code="'+r.code+'" style="padding:4px 10px;font-size:9px;margin:0;">JOIN</button>'
+          +'</div>';
+      }
+      listEl.innerHTML=html;
+      var btns=listEl.querySelectorAll('.lobby-join-btn');
+      for(var j=0;j<btns.length;j++){
+        btns[j].addEventListener('click',function(ev){
+          var code=ev.currentTarget.getAttribute('data-code');
+          onlineCodeInput.value=code; joinGame();
+        });
+      }
+    }).catch(function(){ listEl.textContent='(lobby unavailable)'; });
+  }
+  $('lobbyRefreshBtn')&&$('lobbyRefreshBtn').addEventListener('click',refreshLobby);
   function teardownWS(){
     if(ws){ try{ ws.onmessage=null;ws.onclose=null;ws.onerror=null;ws.close(); }catch(e){} ws=null; }
     onlineRole=null;
@@ -728,7 +774,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     ws.onopen=function(){ cb(); };
     ws.onmessage=onWSMessage;
     ws.onerror=function(){ onlineStatus.textContent='Connection error'; };
-    ws.onclose=function(){ if(state==='playing'&&onlineRole){ onlineStatus.textContent='Opponent disconnected'; endGame(onlineRole==='host'?'p1':'p2'); } };
+    ws.onclose=function(){ if(state==='playing'&&onlineRole){ onlineStatus.textContent='Opponent disconnected'; endGame(null); } };
   }
   function hostGame(){
     onlineStatus.textContent='Connecting...';

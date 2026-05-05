@@ -459,11 +459,50 @@ export default function NeonArcadeGame() {
       document.getElementById("onlineOv")?.classList.remove("hidden");
       hideRoomCode();
       setOnlineStatus("");
+      refreshLobby();
+      if (lobbyTimer === null) {
+        lobbyTimer = window.setInterval(() => {
+          const ovOpen = !document.getElementById("onlineOv")?.classList.contains("hidden");
+          if (ovOpen && onlineRole === "none") refreshLobby();
+        }, 4000);
+      }
     }
     function closeOnlineMenu() {
       document.getElementById("onlineOv")?.classList.add("hidden");
       startOverlay.classList.remove("hidden");
       teardownWS();
+      if (lobbyTimer !== null) { clearInterval(lobbyTimer); lobbyTimer = null; }
+    }
+    let lobbyTimer: number | null = null;
+    async function refreshLobby() {
+      const listEl = document.getElementById("lobbyList");
+      if (!listEl) return;
+      try {
+        const res = await fetch("/api/rooms");
+        const data = await res.json();
+        const rooms: { code: string; age: number }[] = (data && data.rooms) || [];
+        if (!rooms.length) {
+          listEl.innerHTML = '<span style="color:#888;">No open rooms — host one!</span>';
+          return;
+        }
+        listEl.innerHTML = rooms.map((r) =>
+          `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(0,255,255,0.15);">
+            <span style="color:#0ff;letter-spacing:4px;font-size:16px;">${r.code}</span>
+            <span style="color:#666;font-size:9px;">${r.age}s ago</span>
+            <button class="neon-btn lobby-join-btn" data-code="${r.code}" style="padding:4px 12px;font-size:10px;margin:0;">JOIN</button>
+          </div>`,
+        ).join("");
+        listEl.querySelectorAll(".lobby-join-btn").forEach((btn) => {
+          btn.addEventListener("click", (ev) => {
+            const code = (ev.currentTarget as HTMLElement).getAttribute("data-code") || "";
+            const inp = document.getElementById("onlineCodeInput") as HTMLInputElement | null;
+            if (inp) inp.value = code;
+            joinGame(code);
+          });
+        });
+      } catch {
+        listEl.textContent = "(lobby unavailable)";
+      }
     }
     function teardownWS() {
       if (ws) { try { ws.close(); } catch {} ws = null; }
@@ -549,8 +588,10 @@ export default function NeonArcadeGame() {
         setTimeout(startOnlineBattle, 200);
       } else if (m.t === "opponent" && (m as Record<string, unknown>)["left"]) {
         if (state === "playing") {
-          netSendGameOver(onlineRole === "host" ? "p1" : "p2");
-          endGame(onlineRole === "host" ? "p1" : "p2");
+          // Don't auto-declare a winner — that's how host & client end up
+          // disagreeing. End the match neutrally and show why.
+          setOnlineStatus("Opponent disconnected");
+          endGame();
         } else {
           setOnlineStatus("Opponent left");
         }
@@ -578,7 +619,8 @@ export default function NeonArcadeGame() {
     function onWSClose() {
       if (onlineRole !== "none") {
         if (state === "playing") {
-          endGame(onlineRole === "host" ? "p1" : "p2");
+          // Neutral end on disconnect — never auto-pick yourself as winner.
+          endGame();
         }
         const ovOpen = !document.getElementById("onlineOv")?.classList.contains("hidden");
         if (ovOpen) setOnlineStatus("Disconnected");
@@ -863,9 +905,11 @@ export default function NeonArcadeGame() {
         if (p2Alive) movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], touchP2, dt);
       }
 
-      if (p1Alive && (keys["Space"] || autoFire || p1.justShot) && p1.cd <= 0) { shootPlayer(p1, "p1"); p1.justShot = false; }
+      // In online mode auto-fire is forced ON for both players (advertised in UI).
+      const autoOnline = onlineRole !== "none";
+      if (p1Alive && (keys["Space"] || autoFire || autoOnline || p1.justShot) && p1.cd <= 0) { shootPlayer(p1, "p1"); p1.justShot = false; }
       if (onlineRole === "host") {
-        if (p2Alive && netRemoteInput.shoot && p2.cd <= 0) { shootPlayer(p2, "p2"); }
+        if (p2Alive && (netRemoteInput.shoot || autoOnline) && p2.cd <= 0) { shootPlayer(p2, "p2"); }
       } else {
         if (p2Alive && (keys["Enter"] || keys["ShiftRight"] || keys["ShiftLeft"] || autoFire || p2.justShot) && p2.cd <= 0) { shootPlayer(p2, "p2"); p2.justShot = false; }
       }
@@ -962,16 +1006,18 @@ export default function NeonArcadeGame() {
       }
     }
     function spawnBoss() {
-      const size = Math.max(80, Math.min(220, W * 0.25));
-      const hp = level * 8;
-      const speed = 80 + level * 6;
+      // Bosses scale aggressively per appearance (5/10/15/20).
+      const tier = Math.floor(level / 5); // 1, 2, 3, 4
+      const size = Math.max(80, Math.min(260, W * 0.22 + tier * 18));
+      const hp = level * 10 + tier * tier * 25; // 75 / 200 / 375 / 600
+      const speed = 80 + level * 10 + tier * 30;
       enemies.push({
         type: "boss",
         x: W / 2 - size / 2, y: 60,
         w: size, h: size,
         vx: Math.random() < 0.5 ? speed : -speed, vy: 0,
-        hp, rot: 0, rs: 0.4, phase: 0, wob: 18,
-        pts: level * 100,
+        hp, rot: 0, rs: 0.4 + tier * 0.15, phase: 0, wob: 18 + tier * 4,
+        pts: level * 100 + tier * 200,
         poly: Array.from({ length: 12 }, () => 0.85 + Math.random() * 0.25),
       });
       shake = Math.max(shake, 24);
@@ -1240,6 +1286,7 @@ export default function NeonArcadeGame() {
     $("paused")?.addEventListener("click", togglePause);
     $("musicBtn")?.addEventListener("click", toggleMusic);
     document.getElementById("onlineBtn")?.addEventListener("click", openOnlineMenu);
+    document.getElementById("lobbyRefreshBtn")?.addEventListener("click", () => { refreshLobby(); });
     document.getElementById("onlineHostBtn")?.addEventListener("click", () => { hostGame(); });
     document.getElementById("onlineJoinBtn")?.addEventListener("click", () => {
       const inp = document.getElementById("onlineCodeInput") as HTMLInputElement | null;

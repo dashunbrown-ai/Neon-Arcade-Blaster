@@ -108,7 +108,14 @@ function App() {
           <button id="onlineHostBtn" className="neon-btn" style={{ borderColor: "#00ff88", color: "#00ff88", boxShadow: "0 0 18px #00ff88", marginTop: 16 }}>
             ➕ HOST GAME
           </button>
-          <div style={{ margin: "20px 0 8px", color: "#aaa", fontSize: 9 }}>— OR —</div>
+          <div style={{ margin: "18px auto 0", maxWidth: 320, padding: "10px 12px", border: "1px solid rgba(0,255,255,0.3)", borderRadius: 8, background: "rgba(0,0,0,0.4)" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: "#aaa", fontSize: 10 }}>
+              <span>OPEN ROOMS</span>
+              <button id="lobbyRefreshBtn" className="neon-btn" style={{ padding: "2px 10px", fontSize: 10, margin: 0 }}>↻</button>
+            </div>
+            <div id="lobbyList" style={{ marginTop: 8, maxHeight: 140, overflowY: "auto", fontSize: 11, color: "#0ff", textAlign: "left" }}>Loading...</div>
+          </div>
+          <div style={{ margin: "16px 0 8px", color: "#aaa", fontSize: 9 }}>— OR ENTER CODE —</div>
           <input id="onlineCodeInput" type="text" maxLength={4} placeholder="CODE" style={{
             background: "rgba(0,0,0,0.6)", border: "2px solid #00ffff", color: "#00ffff",
             padding: "10px 14px", fontFamily: "inherit", fontSize: 22, textAlign: "center",
