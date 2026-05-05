@@ -1381,13 +1381,23 @@ export default function NeonArcadeGame() {
     ];
     function getScene() { return SCENES[Math.floor(Math.max(0, level - 1) / 10) % SCENES.length]; }
 
-    function drawBg() {
-      const sc = getScene();
+    function getSceneIdx() { return Math.floor(Math.max(0, level - 1) / 10) % SCENES.length; }
+    let _curSceneIdx = 0, _prevSceneIdx = 0, _sceneFade = 1;
+    function paintScene(sc: Scene) {
       ctx.fillStyle = sc.base; ctx.fillRect(0, 0, W, H);
       const g = ctx.createLinearGradient(0, 0, 0, H);
       g.addColorStop(0, sc.g0); g.addColorStop(0.5, sc.g1); g.addColorStop(1, sc.g2);
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       drawPlanets(sc);
+    }
+    function drawBg(dt: number) {
+      const idx = getSceneIdx();
+      if (idx !== _curSceneIdx) { _prevSceneIdx = _curSceneIdx; _curSceneIdx = idx; _sceneFade = 0; }
+      if (_sceneFade < 1) _sceneFade = Math.min(1, _sceneFade + (dt || 0) * 0.5); // ~2s crossfade
+      paintScene(SCENES[_curSceneIdx]);
+      if (_sceneFade < 1) {
+        ctx.save(); ctx.globalAlpha = 1 - _sceneFade; paintScene(SCENES[_prevSceneIdx]); ctx.restore();
+      }
     }
     function drawPlanets(sc: Scene) {
       if (!sc.planets) return;
@@ -1523,7 +1533,7 @@ export default function NeonArcadeGame() {
     }
 
     function render(dt: number) {
-      drawBg(); drawStars(dt);
+      drawBg(dt); drawStars(dt);
       if (gameMode === "solo") drawSoloGrid(); else drawBattleArena();
       if (state === "start") return;
 

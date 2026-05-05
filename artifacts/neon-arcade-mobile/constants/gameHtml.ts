@@ -921,13 +921,23 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     {name:'ICE BELT',       base:'#020812', g0:'#08305a', g1:'#021022', g2:'#000508', star:'#dff', glow:'#8df',
       planets:[{cx:.25,cy:.2,r:.16,c1:'#aaddff',c2:'#0a2a55',ring:false},{cx:.78,cy:.65,r:.09,c1:'#ddf2ff',c2:'#1a3a66',ring:true,ringC:'#cce8ff'}]}
   ];
-  function getScene(){ return SCENES[Math.floor(Math.max(0,level-1)/10)%SCENES.length]; }
-  function drawBg(){
-    var sc=getScene();
+  function getSceneIdx(){ return Math.floor(Math.max(0,level-1)/10)%SCENES.length; }
+  function getScene(){ return SCENES[getSceneIdx()]; }
+  var _curSceneIdx=0, _prevSceneIdx=0, _sceneFade=1;
+  function paintScene(sc){
     ctx.fillStyle=sc.base;ctx.fillRect(0,0,W,H);
     var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,sc.g0);g.addColorStop(.5,sc.g1);g.addColorStop(1,sc.g2);
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
     drawPlanets(sc);
+  }
+  function drawBg(dt){
+    var idx=getSceneIdx();
+    if(idx!==_curSceneIdx){ _prevSceneIdx=_curSceneIdx; _curSceneIdx=idx; _sceneFade=0; }
+    if(_sceneFade<1) _sceneFade=Math.min(1,_sceneFade+(dt||0)*.5); // ~2s crossfade
+    paintScene(SCENES[_curSceneIdx]);
+    if(_sceneFade<1){
+      ctx.save(); ctx.globalAlpha=1-_sceneFade; paintScene(SCENES[_prevSceneIdx]); ctx.restore();
+    }
   }
   function drawPlanets(sc){
     if(!sc.planets) return;
@@ -1039,7 +1049,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     ctx.restore();
   }
   function render(dt){
-    drawBg(); drawStars(dt);
+    drawBg(dt); drawStars(dt);
     if(gameMode==='solo') drawSoloGrid(); else drawBattleArena();
     if(state==='start') return;
     ctx.save();
