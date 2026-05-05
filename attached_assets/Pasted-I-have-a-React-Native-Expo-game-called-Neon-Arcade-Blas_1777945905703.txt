@@ -1,0 +1,40 @@
+I have a React Native Expo game called "Neon Arcade Blaster" that needs to be 100% ready for Apple App Store submission. 
+
+Update the codebase to meet all App Store requirements:
+
+1. **App Store Assets**
+   - Generate app.json with proper iOS config: bundleIdentifier "com.dashun.neonarcadeblaster", buildNumber auto-increment, supportsTablet true
+   - Create app icon set for iOS: 1024x1024 App Store, plus all required sizes. No transparency, no rounded corners. Use the neon pixel style from my main menu.
+   - Add splash screen that matches the game's neon purple/blue aesthetic
+
+2. **iOS Compliance Fixes**
+   - Remove all references to keyboard controls like "WASD+SPACE" and "ARROWS+ENTER" from UI text. Replace with touch-only instructions: "Drag left side to move, tap right side to fire" 
+   - Ensure all buttons have minimum 44x44pt tap targets for Apple HIG
+   - Add haptic feedback on button press using expo-haptics
+   - Disable auto-rotate. Lock to portrait orientation only
+   - Add proper SafeAreaView for iPhone notch/Dynamic Island
+
+3. **Required Legal/Info**
+   - Add Settings screen with: Privacy Policy link, Terms of Use link, Restore Purchases button, App version number
+   - Create a PrivacyInfo.xcprivacy file stating what data is collected. If none, declare no tracking.
+   - Add SKAdNetwork IDs if I add ads later
+
+4. **Monetization Setup**
+   - Integrate expo-in-app-purchases. Create 3 products: 
+     - credits_100 = $0.99 for 100 credits
+     - credits_600 = $4.99 for 600 credits  
+     - remove_ads = $2.99 to disable banner ads
+   - Add StoreKit configuration file for testing
+   - Wire "Ship Hangar" so locked ships show a lock icon + IAP price, or credit cost if user has enough
+   - Add expo-ads-admob with rewarded video for "+25 credits" and banner ad on main menu only. Include app-ads.txt setup.
+
+5. **Online Battle Compliance**
+   - If "Online Battle" mode exists, add: report user button, block user functionality, and profanity filter for usernames
+   - If it doesn't work yet, hide the button behind a "Coming Soon" flag so Apple doesn't test broken features
+
+6. **Build Config**
+   - Add eas.json with production build profile for iOS
+   - Set up EAS Submit config
+   - Ensure NSUserTrackingUsageDescription is in Info.plist for ads: "This allows us to show you relevant ads to keep the game free"
+
+Output the full updated code files and a checklist of manual steps I still need to do in App Store Connect.

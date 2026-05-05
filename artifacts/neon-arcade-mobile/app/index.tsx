@@ -1,6 +1,8 @@
 import { StatusBar } from "expo-status-bar";
+import * as WebBrowser from "expo-web-browser";
 import { useRef } from "react";
-import { Platform, StyleSheet, Vibration, View } from "react-native";
+import { Alert, Platform, StyleSheet, Vibration, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import WebView, { type WebViewMessageEvent } from "react-native-webview";
 
 import { GAME_HTML } from "@/constants/gameHtml";
@@ -82,6 +84,13 @@ function WebGame() {
               const v = msg.ms;
               if (typeof v === "number") Vibration.vibrate(v);
               else if (Array.isArray(v)) Vibration.vibrate(v);
+            } else if (msg?.type === "openUrl" && typeof msg.url === "string") {
+              WebBrowser.openBrowserAsync(msg.url).catch(() => {});
+            } else if (msg?.type === "restorePurchases") {
+              Alert.alert(
+                "Restore Purchases",
+                "No purchases to restore yet. In-app purchases will be enabled in a future update.",
+              );
             }
           } catch {}
         }}
@@ -92,10 +101,12 @@ function WebGame() {
 
 export default function GameScreen() {
   return (
-    <>
+    <SafeAreaProvider>
       <StatusBar hidden />
-      <WebGame />
-    </>
+      <SafeAreaView style={styles.container} edges={["top", "bottom", "left", "right"]}>
+        <WebGame />
+      </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 

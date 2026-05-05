@@ -85,8 +85,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   </div>
 </div>
 <div id="battleHUD">
-  <div class="bp bp1"><div class="bp-role" id="bp1Role">P1 &#9664; WASD</div><div id="p1Score">000000</div><div id="p1Lives">&#9829;&#9829;&#9829;&#9829;&#9829;</div></div>
-  <div class="bp bp2"><div class="bp-role" id="bp2Role">ARROWS &#9654; P2</div><div id="p2Score">000000</div><div id="p2Lives">&#9829;&#9829;&#9829;&#9829;&#9829;</div></div>
+  <div class="bp bp1"><div class="bp-role" id="bp1Role">P1 &#9664; DRAG BOTTOM</div><div id="p1Score">000000</div><div id="p1Lives">&#9829;&#9829;&#9829;&#9829;&#9829;</div></div>
+  <div class="bp bp2"><div class="bp-role" id="bp2Role">DRAG TOP &#9654; P2</div><div id="p2Score">000000</div><div id="p2Lives">&#9829;&#9829;&#9829;&#9829;&#9829;</div></div>
   <div id="arenaLevel">LVL 1</div>
 </div>
 <div id="autoBar"><input type="checkbox" id="autofire"><label for="autofire">AUTO-FIRE</label></div>
@@ -105,8 +105,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     <button id="settingsBtn" class="nbtn" style="border-color:#bbbbff;box-shadow:0 0 16px #bbbbff,inset 0 0 16px rgba(187,187,255,.12);text-shadow:0 0 8px #bbbbff;color:#ddddff;">&#9881; SETTINGS</button>
   </div>
   <div class="bhint">
-    <p>BATTLE: P1=WASD+SPACE &nbsp; P2=ARROWS+ENTER</p>
-    <p>DRAG TOP/BOTTOM HALF TO MOVE ON MOBILE</p>
+    <p>SOLO: DRAG TO MOVE &middot; TAP TO FIRE</p>
+    <p>BATTLE: P1 DRAG BOTTOM HALF &middot; P2 DRAG TOP HALF</p>
     <p>EARN 1 CREDIT PER 10 PTS - UNLOCK SHIPS!</p>
   </div>
   <label class="auto-lbl"><input type="checkbox" id="autoStart"> Auto-Fire (Solo)</label>
@@ -146,10 +146,16 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128266; SOUND FX</span><button id="setSoundBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">ON</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128244; VIBRATION</span><button id="setVibrateBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">ON</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128299; AUTO-FIRE</span><button id="setAutoBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">OFF</button></div>
-    <button id="resetProgressBtn" class="nbtn" style="margin-top:8px;border-color:#ff5555;color:#ff5555;box-shadow:0 0 14px rgba(255,85,85,.5),inset 0 0 14px rgba(255,85,85,.12);text-shadow:0 0 6px #ff5555;font-size:9px;">&#9888; RESET PROGRESS</button>
+    <button id="restorePurchasesBtn" class="nbtn" style="margin-top:4px;font-size:9px;padding:10px 14px;min-height:44px;">&#8635; RESTORE PURCHASES</button>
+    <button id="resetProgressBtn" class="nbtn" style="margin-top:4px;border-color:#ff5555;color:#ff5555;box-shadow:0 0 14px rgba(255,85,85,.5),inset 0 0 14px rgba(255,85,85,.12);text-shadow:0 0 6px #ff5555;font-size:9px;min-height:44px;">&#9888; RESET PROGRESS</button>
     <div id="resetMsg" style="min-height:14px;font-size:9px;color:#ffdd33;text-align:center;"></div>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px;">
+      <button id="privacyBtn" class="nbtn" style="flex:1;font-size:8px;padding:10px 6px;min-height:44px;">PRIVACY</button>
+      <button id="termsBtn" class="nbtn" style="flex:1;font-size:8px;padding:10px 6px;min-height:44px;">TERMS</button>
+    </div>
+    <div style="text-align:center;font-size:8px;color:#668;margin-top:6px;">VERSION <span id="appVer">1.0.0</span></div>
   </div>
-  <button id="settingsBackBtn" class="nbtn" style="margin-top:16px">&#9664; BACK</button>
+  <button id="settingsBackBtn" class="nbtn" style="margin-top:16px;min-height:44px;">&#9664; BACK</button>
 </div>
 <div id="paused" class="overlay hidden"><h1>PAUSED</h1><p>Tap background to Resume</p><button id="pausedMenuBtn" class="nbtn nbtn-m" style="margin-top:18px">MAIN MENU</button></div>
 <div id="gameover" class="overlay hidden">
@@ -436,8 +442,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     var aH2=$('autofire'), aS2=$('autoStart');
     if(aH2) aH2.checked=autoFire; if(aS2) aS2.checked=autoFire;
     var r1=$('bp1Role'), r2=$('bp2Role');
-    if(r1) r1.textContent='P1 \u25C0 WASD';
-    if(r2) r2.textContent='ARROWS \u25B6 P2';
+    if(r1) r1.textContent='P1 \u25C0 DRAG BOTTOM';
+    if(r2) r2.textContent='DRAG TOP \u25B6 P2';
     showHUD('battle'); updateBattleHUD();
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
   }
@@ -950,6 +956,14 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function closeSettings(){ settingsOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
   $('settingsBtn').addEventListener('click',openSettings);
   $('settingsBackBtn').addEventListener('click',closeSettings);
+  function postNative(obj){ try{ if(window.ReactNativeWebView&&window.ReactNativeWebView.postMessage){ window.ReactNativeWebView.postMessage(JSON.stringify(obj)); return true; } }catch(e){} return false; }
+  function openExternal(url){ if(!postNative({type:'openUrl',url:url})){ try{ window.open(url,'_blank'); }catch(e){} } }
+  var pBtn=$('privacyBtn'); if(pBtn) pBtn.addEventListener('click',function(){ openExternal('https://dashun.dev/neon-arcade/privacy'); });
+  var tBtn=$('termsBtn'); if(tBtn) tBtn.addEventListener('click',function(){ openExternal('https://dashun.dev/neon-arcade/terms'); });
+  var rBtn=$('restorePurchasesBtn'); if(rBtn) rBtn.addEventListener('click',function(){
+    if(!postNative({type:'restorePurchases'})){ resetMsg.style.color='#8ff'; resetMsg.textContent='No purchases to restore.'; setTimeout(function(){ resetMsg.textContent=''; resetMsg.style.color='#ffdd33'; },1800); }
+  });
+  var verEl=$('appVer'); if(verEl) verEl.textContent='1.0.0';
   setMusicBtn.addEventListener('click',function(){ toggleMusic(); refreshSettingsUI(); });
   setSoundBtn.addEventListener('click',function(){ soundOn=!soundOn; localStorage.setItem('neonSound',soundOn?'on':'off'); if(soundOn) playLaser(); refreshSettingsUI(); });
   setVibrateBtn.addEventListener('click',function(){ vibrateOn=!vibrateOn; localStorage.setItem('neonVibrate',vibrateOn?'on':'off'); if(vibrateOn) vibrate(30); refreshSettingsUI(); });
