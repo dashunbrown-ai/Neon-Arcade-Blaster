@@ -121,14 +121,11 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     <div style="font-size:8px;color:#8ff;text-align:center;">SHARE THIS CODE WITH A FRIEND</div>
   </div>
   <div id="onlineMain">
-    <button id="onlineHostBtn" class="nbtn nbtn-o">&#127968; HOST GAME</button>
-    <div class="online-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span>OPEN ROOMS</span>
-        <button id="lobbyRefreshBtn" class="nbtn" style="padding:4px 8px;font-size:8px;margin:0;">&#8635;</button>
-      </div>
-      <div id="lobbyList" style="margin-top:6px;max-height:120px;overflow-y:auto;font-size:10px;color:#8ff;">Loading...</div>
-    </div>
+    <button id="quickPlayBtn" class="nbtn nbtn-o" style="font-size:13px;padding:14px 22px;">&#9889; QUICK PLAY</button>
+    <div style="margin:6px 0 12px;color:#8ff;font-size:8px;">Auto-match with anyone else looking</div>
+    <button id="cancelQueueBtn" class="nbtn hidden" style="font-size:9px;padding:8px 14px;">&#10006; CANCEL SEARCH</button>
+    <div style="margin:14px auto 8px;width:min(340px,90vw);border-top:1px solid rgba(255,255,255,.15);padding-top:10px;color:#888;font-size:8px;text-align:center;">- OR PRIVATE GAME -</div>
+    <button id="onlineHostBtn" class="nbtn" style="font-size:9px;padding:8px 12px;">&#127968; HOST PRIVATE ROOM</button>
     <div class="online-box">
       <div>JOIN BY CODE:</div>
       <input id="onlineCodeInput" maxlength="4" placeholder="CODE" autocapitalize="characters" autocomplete="off" autocorrect="off" />
@@ -740,48 +737,24 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   $('onlineBackBtn').addEventListener('click',function(){ teardownWS(); closeOnline(); });
   $('onlineHostBtn').addEventListener('click',hostGame);
   $('onlineJoinBtn').addEventListener('click',joinGame);
+  $('quickPlayBtn').addEventListener('click',quickPlay);
+  $('cancelQueueBtn').addEventListener('click',cancelQueue);
 
+  function setQueueUI(searching){
+    var c=$('cancelQueueBtn'), q=$('quickPlayBtn');
+    if(c){ if(searching) c.classList.remove('hidden'); else c.classList.add('hidden'); }
+    if(q) q.disabled=!!searching;
+  }
   function openOnline(){
     initAudio();
     onlineStatus.textContent=''; onlineRoomBox.classList.add('hidden'); onlineMain.style.display='';
-    onlineCodeInput.value='';
+    onlineCodeInput.value=''; setQueueUI(false);
     startOv.classList.add('hidden'); onlineOv.classList.remove('hidden');
-    refreshLobby();
-    if(!lobbyTimer) lobbyTimer=setInterval(function(){
-      if(!onlineOv.classList.contains('hidden')&&!onlineRole) refreshLobby();
-    },4000);
   }
   function closeOnline(){
     onlineOv.classList.add('hidden'); startOv.classList.remove('hidden');
-    if(lobbyTimer){ clearInterval(lobbyTimer); lobbyTimer=null; }
+    setQueueUI(false);
   }
-  var lobbyTimer=null;
-  function refreshLobby(){
-    var listEl=$('lobbyList'); if(!listEl) return;
-    if(!API_URL){ listEl.textContent='(lobby unavailable)'; return; }
-    fetch(API_URL+'/api/rooms').then(function(r){return r.json();}).then(function(d){
-      var rooms=(d&&d.rooms)||[];
-      if(!rooms.length){ listEl.innerHTML='<span style="color:#888;">No open rooms — host one!</span>'; return; }
-      var html='';
-      for(var i=0;i<rooms.length;i++){
-        var r=rooms[i];
-        html+='<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(0,255,255,0.15);">'
-          +'<span style="color:#0ff;letter-spacing:3px;font-size:14px;">'+r.code+'</span>'
-          +'<span style="color:#666;font-size:8px;">'+r.age+'s ago</span>'
-          +'<button class="nbtn nbtn-o lobby-join-btn" data-code="'+r.code+'" style="padding:4px 10px;font-size:9px;margin:0;">JOIN</button>'
-          +'</div>';
-      }
-      listEl.innerHTML=html;
-      var btns=listEl.querySelectorAll('.lobby-join-btn');
-      for(var j=0;j<btns.length;j++){
-        btns[j].addEventListener('click',function(ev){
-          var code=ev.currentTarget.getAttribute('data-code');
-          onlineCodeInput.value=code; joinGame();
-        });
-      }
-    }).catch(function(){ listEl.textContent='(lobby unavailable)'; });
-  }
-  $('lobbyRefreshBtn')&&$('lobbyRefreshBtn').addEventListener('click',refreshLobby);
   function teardownWS(){
     if(ws){ try{ ws.onmessage=null;ws.onclose=null;ws.onerror=null;ws.close(); }catch(e){} ws=null; }
     onlineRole=null;
@@ -805,10 +778,22 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     onlineStatus.textContent='Connecting...';
     ensureWS(function(){ onlineRole='client'; ws.send(JSON.stringify({t:'join',code:code})); onlineStatus.textContent='Joining '+code+'...'; });
   }
+  function quickPlay(){
+    setQueueUI(true);
+    onlineStatus.textContent='Connecting...';
+    ensureWS(function(){ ws.send(JSON.stringify({t:'quickplay'})); });
+  }
+  function cancelQueue(){
+    if(ws&&ws.readyState===1){ try{ ws.send(JSON.stringify({t:'cancelqueue'})); }catch(e){} }
+    teardownWS(); setQueueUI(false); onlineStatus.textContent='Search cancelled';
+  }
   function onWSMessage(ev){
     netRecvCount++; lastRecvAt=Date.now();
     var msg; try{ msg=JSON.parse(ev.data); }catch(e){ return; }
-    if(msg.t==='created'){ onlineRoomCode.textContent=msg.code; onlineRoomBox.classList.remove('hidden'); onlineMain.style.display='none'; onlineStatus.textContent='Waiting for opponent...'; }
+    if(msg.t==='queued'){ onlineStatus.textContent='Searching for opponent...'; }
+    else if(msg.t==='cancelled'){ /* local */ }
+    else if(msg.t==='matched'){ onlineRole=msg.role==='host'?'host':'client'; setQueueUI(false); onlineStatus.textContent='Matched! Starting...'; setTimeout(startOnlineBattle,200); }
+    else if(msg.t==='created'){ onlineRoomCode.textContent=msg.code; onlineRoomBox.classList.remove('hidden'); onlineMain.style.display='none'; onlineStatus.textContent='Waiting for opponent...'; }
     else if(msg.t==='opponent'&&msg.joined){ onlineStatus.textContent='Opponent joined!'; startOnlineBattle(); }
     else if(msg.t==='joined'){ onlineStatus.textContent='Joined! Starting...'; startOnlineBattle(); }
     else if(msg.t==='err'){ onlineStatus.textContent=msg.m||'Error'; teardownWS(); }

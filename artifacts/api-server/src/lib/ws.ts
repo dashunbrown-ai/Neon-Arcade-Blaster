@@ -9,7 +9,28 @@ interface Room {
   created: number;
 }
 
+interface Session {
+  room: Room | null;
+  role: "host" | "client" | null;
+}
+
 const rooms = new Map<string, Room>();
+const sessions = new Map<WebSocket, Session>();
+const waitingQueue: WebSocket[] = [];
+
+function getSess(ws: WebSocket): Session {
+  let s = sessions.get(ws);
+  if (!s) {
+    s = { room: null, role: null };
+    sessions.set(ws, s);
+  }
+  return s;
+}
+
+function dropFromQueue(ws: WebSocket): void {
+  const i = waitingQueue.indexOf(ws);
+  if (i !== -1) waitingQueue.splice(i, 1);
+}
 
 export function listOpenRooms(): { code: string; age: number }[] {
   const now = Date.now();
@@ -49,8 +70,7 @@ export function attachWS(server: HttpServer): void {
   const wss = new WebSocketServer({ server, path: "/api/ws" });
 
   wss.on("connection", (ws) => {
-    let myRoom: Room | null = null;
-    let myRole: "host" | "client" | null = null;
+    const sess = getSess(ws);
 
     ws.on("message", (raw) => {
       let msg: { t?: string; [k: string]: unknown };
@@ -61,7 +81,7 @@ export function attachWS(server: HttpServer): void {
       }
 
       if (msg.t === "create") {
-        if (myRoom) {
+        if (sess.room) {
           send(ws, { t: "err", m: "Already in a room" });
           return;
         }
@@ -74,12 +94,12 @@ export function attachWS(server: HttpServer): void {
           created: Date.now(),
         };
         rooms.set(code, room);
-        myRoom = room;
-        myRole = "host";
+        sess.room = room;
+        sess.role = "host";
         send(ws, { t: "created", code });
         logger.info({ code }, "room created");
       } else if (msg.t === "join") {
-        if (myRoom) {
+        if (sess.room) {
           send(ws, { t: "err", m: "Already in a room" });
           return;
         }
@@ -99,45 +119,98 @@ export function attachWS(server: HttpServer): void {
           return;
         }
         room.client = ws;
-        myRoom = room;
-        myRole = "client";
+        sess.room = room;
+        sess.role = "client";
         send(ws, { t: "joined", code });
         send(room.host, { t: "opponent", joined: true });
         logger.info({ code }, "client joined room");
       } else if (msg.t === "state") {
-        if (!myRoom || myRole !== "host") return;
-        send(myRoom.client, msg);
+        if (!sess.room || sess.role !== "host") return;
+        send(sess.room.client, msg);
       } else if (msg.t === "input") {
-        if (!myRoom || myRole !== "client") return;
-        send(myRoom.host, msg);
+        if (!sess.room || sess.role !== "client") return;
+        send(sess.room.host, msg);
       } else if (msg.t === "evt") {
         // Only host may emit authoritative events (e.g. gameover)
-        if (!myRoom || myRole !== "host") return;
-        send(myRoom.client, msg);
+        if (!sess.room || sess.role !== "host") return;
+        send(sess.room.client, msg);
       } else if (msg.t === "ready") {
-        if (!myRoom) return;
-        const peer = myRole === "host" ? myRoom.client : myRoom.host;
+        if (!sess.room) return;
+        const peer = sess.role === "host" ? sess.room.client : sess.room.host;
         send(peer, msg);
       } else if (msg.t === "rematch") {
-        if (!myRoom) return;
-        const peer = myRole === "host" ? myRoom.client : myRoom.host;
+        if (!sess.room) return;
+        const peer = sess.role === "host" ? sess.room.client : sess.room.host;
         send(peer, msg);
+      } else if (msg.t === "quickplay") {
+        if (sess.room) {
+          send(ws, { t: "err", m: "Already in a room" });
+          return;
+        }
+        dropFromQueue(ws);
+        // Drain stale (closed or already-paired) waiting sockets first.
+        while (waitingQueue.length) {
+          const head = waitingQueue[0]!;
+          const headSess = sessions.get(head);
+          if (head.readyState !== ws.OPEN || (headSess && headSess.room)) {
+            waitingQueue.shift();
+            continue;
+          }
+          break;
+        }
+        if (waitingQueue.length > 0) {
+          const peer = waitingQueue.shift()!;
+          const peerSess = getSess(peer);
+          let code = genCode();
+          while (rooms.has(code)) code = genCode();
+          const room: Room = {
+            code,
+            host: peer,
+            client: ws,
+            created: Date.now(),
+          };
+          rooms.set(code, room);
+          // Bind BOTH sockets' session state via the shared registry.
+          peerSess.room = room;
+          peerSess.role = "host";
+          sess.room = room;
+          sess.role = "client";
+          send(peer, { t: "matched", role: "host", code });
+          send(ws, { t: "matched", role: "client", code });
+          logger.info({ code }, "quickplay matched");
+        } else {
+          waitingQueue.push(ws);
+          send(ws, { t: "queued" });
+        }
+      } else if (msg.t === "cancelqueue") {
+        dropFromQueue(ws);
+        send(ws, { t: "cancelled" });
       } else if (msg.t === "ping") {
         send(ws, { t: "pong", x: msg["x"] });
       }
     });
 
     ws.on("close", () => {
-      if (myRoom) {
-        const peer = myRole === "host" ? myRoom.client : myRoom.host;
+      dropFromQueue(ws);
+      if (sess.room) {
+        const peer = sess.role === "host" ? sess.room.client : sess.room.host;
         send(peer, { t: "opponent", left: true });
-        if (myRole === "host") {
-          rooms.delete(myRoom.code);
-          logger.info({ code: myRoom.code }, "room closed (host left)");
-        } else if (myRoom.client === ws) {
-          myRoom.client = null;
+        if (sess.role === "host") {
+          // Also clear the client peer's session binding so they can re-queue.
+          if (sess.room.client) {
+            const cSess = sessions.get(sess.room.client);
+            if (cSess) {
+              cSess.room = null;
+              cSess.role = null;
+            }
+          }
+          rooms.delete(sess.room.code);
+          logger.info({ code: sess.room.code }, "room closed (host left)");
+        } else if (sess.room.client === ws) {
+          sess.room.client = null;
         }
       }
+      sessions.delete(ws);
     });
 
     ws.on("error", () => {

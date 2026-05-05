@@ -455,55 +455,26 @@ export default function NeonArcadeGame() {
     function hideRoomCode() {
       document.getElementById("onlineRoomBox")?.classList.add("hidden");
     }
+    function setQueueUI(searching: boolean) {
+      const cancelBtn = document.getElementById("cancelQueueBtn");
+      const qpBtn = document.getElementById("quickPlayBtn") as HTMLButtonElement | null;
+      if (cancelBtn) cancelBtn.classList.toggle("hidden", !searching);
+      if (qpBtn) qpBtn.disabled = searching;
+    }
     function openOnlineMenu() {
       startOverlay.classList.add("hidden");
       document.getElementById("onlineOv")?.classList.remove("hidden");
       hideRoomCode();
       setOnlineStatus("");
-      refreshLobby();
-      if (lobbyTimer === null) {
-        lobbyTimer = window.setInterval(() => {
-          const ovOpen = !document.getElementById("onlineOv")?.classList.contains("hidden");
-          if (ovOpen && onlineRole === "none") refreshLobby();
-        }, 4000);
-      }
+      setQueueUI(false);
+      const main = document.getElementById("onlineMain");
+      if (main) main.style.display = "";
     }
     function closeOnlineMenu() {
       document.getElementById("onlineOv")?.classList.add("hidden");
       startOverlay.classList.remove("hidden");
       teardownWS();
-      if (lobbyTimer !== null) { clearInterval(lobbyTimer); lobbyTimer = null; }
-    }
-    let lobbyTimer: number | null = null;
-    async function refreshLobby() {
-      const listEl = document.getElementById("lobbyList");
-      if (!listEl) return;
-      try {
-        const res = await fetch("/api/rooms");
-        const data = await res.json();
-        const rooms: { code: string; age: number }[] = (data && data.rooms) || [];
-        if (!rooms.length) {
-          listEl.innerHTML = '<span style="color:#888;">No open rooms — host one!</span>';
-          return;
-        }
-        listEl.innerHTML = rooms.map((r) =>
-          `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid rgba(0,255,255,0.15);">
-            <span style="color:#0ff;letter-spacing:4px;font-size:16px;">${r.code}</span>
-            <span style="color:#666;font-size:9px;">${r.age}s ago</span>
-            <button class="neon-btn lobby-join-btn" data-code="${r.code}" style="padding:4px 12px;font-size:10px;margin:0;">JOIN</button>
-          </div>`,
-        ).join("");
-        listEl.querySelectorAll(".lobby-join-btn").forEach((btn) => {
-          btn.addEventListener("click", (ev) => {
-            const code = (ev.currentTarget as HTMLElement).getAttribute("data-code") || "";
-            const inp = document.getElementById("onlineCodeInput") as HTMLInputElement | null;
-            if (inp) inp.value = code;
-            joinGame(code);
-          });
-        });
-      } catch {
-        listEl.textContent = "(lobby unavailable)";
-      }
+      setQueueUI(false);
     }
     function teardownWS() {
       if (ws) { try { ws.close(); } catch {} ws = null; }
@@ -563,6 +534,26 @@ export default function NeonArcadeGame() {
         setOnlineStatus("Connection failed");
       }
     }
+    async function quickPlay() {
+      teardownWS();
+      setOnlineStatus("Connecting...");
+      setQueueUI(true);
+      try {
+        await connectWS();
+        ws!.send(JSON.stringify({ t: "quickplay" }));
+      } catch {
+        setOnlineStatus("Connection failed");
+        setQueueUI(false);
+      }
+    }
+    function cancelQueue() {
+      if (ws && ws.readyState === ws.OPEN) {
+        try { ws.send(JSON.stringify({ t: "cancelqueue" })); } catch {}
+      }
+      teardownWS();
+      setOnlineStatus("Search cancelled");
+      setQueueUI(false);
+    }
     async function joinGame(code: string) {
       if (!code || code.length < 3) { setOnlineStatus("Enter a valid code"); return; }
       teardownWS();
@@ -580,7 +571,18 @@ export default function NeonArcadeGame() {
       lastRecvAt = performance.now();
       let m: { t?: string; [k: string]: unknown };
       try { m = JSON.parse(ev.data); } catch { return; }
-      if (m.t === "created") {
+      if (m.t === "queued") {
+        setOnlineStatus("Searching for opponent...");
+      } else if (m.t === "cancelled") {
+        // handled locally
+      } else if (m.t === "matched") {
+        const role = m["role"];
+        onlineRole = role === "host" ? "host" : "client";
+        roomCode = String(m["code"] || "");
+        setQueueUI(false);
+        setOnlineStatus("Matched! Starting...");
+        setTimeout(startOnlineBattle, 200);
+      } else if (m.t === "created") {
         roomCode = String(m["code"] || "");
         setOnlineStatus("Waiting for opponent...");
         showRoomCode(roomCode);
@@ -1308,7 +1310,8 @@ export default function NeonArcadeGame() {
     $("paused")?.addEventListener("click", togglePause);
     $("musicBtn")?.addEventListener("click", toggleMusic);
     document.getElementById("onlineBtn")?.addEventListener("click", openOnlineMenu);
-    document.getElementById("lobbyRefreshBtn")?.addEventListener("click", () => { refreshLobby(); });
+    document.getElementById("quickPlayBtn")?.addEventListener("click", () => { quickPlay(); });
+    document.getElementById("cancelQueueBtn")?.addEventListener("click", () => { cancelQueue(); });
     document.getElementById("onlineHostBtn")?.addEventListener("click", () => { hostGame(); });
     document.getElementById("onlineJoinBtn")?.addEventListener("click", () => {
       const inp = document.getElementById("onlineCodeInput") as HTMLInputElement | null;

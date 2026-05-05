@@ -107,26 +107,27 @@ function App() {
           ONLINE BATTLE
         </h1>
         <div id="onlineMain">
-          <button id="onlineHostBtn" className="neon-btn" style={{ borderColor: "#00ff88", color: "#00ff88", boxShadow: "0 0 18px #00ff88", marginTop: 16 }}>
-            ➕ HOST GAME
+          <button id="quickPlayBtn" className="neon-btn" style={{ borderColor: "#00ff88", color: "#00ff88", boxShadow: "0 0 22px #00ff88, inset 0 0 22px rgba(0,255,136,0.18)", textShadow: "0 0 8px #00ff88", marginTop: 16, fontSize: 14, padding: "16px 28px" }}>
+            ⚡ QUICK PLAY
           </button>
-          <div style={{ margin: "18px auto 0", maxWidth: 320, padding: "10px 12px", border: "1px solid rgba(0,255,255,0.3)", borderRadius: 8, background: "rgba(0,0,0,0.4)" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: "#aaa", fontSize: 10 }}>
-              <span>OPEN ROOMS</span>
-              <button id="lobbyRefreshBtn" className="neon-btn" style={{ padding: "2px 10px", fontSize: 10, margin: 0 }}>↻</button>
-            </div>
-            <div id="lobbyList" style={{ marginTop: 8, maxHeight: 140, overflowY: "auto", fontSize: 11, color: "#0ff", textAlign: "left" }}>Loading...</div>
-          </div>
-          <div style={{ margin: "16px 0 8px", color: "#aaa", fontSize: 9 }}>— OR ENTER CODE —</div>
+          <div style={{ marginTop: 6, color: "#8ff", fontSize: 9 }}>Auto-match with anyone else looking for a game</div>
+          <button id="cancelQueueBtn" className="neon-btn hidden" style={{ marginTop: 10, fontSize: 10, padding: "8px 16px" }}>
+            ✕ CANCEL SEARCH
+          </button>
+          <div style={{ margin: "20px auto 8px", maxWidth: 340, borderTop: "1px solid rgba(255,255,255,0.15)", paddingTop: 14, color: "#888", fontSize: 8 }}>— OR PRIVATE GAME —</div>
+          <button id="onlineHostBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 14px" }}>
+            🏠 HOST PRIVATE ROOM
+          </button>
+          <div style={{ margin: "12px 0 6px", color: "#aaa", fontSize: 9 }}>JOIN BY CODE:</div>
           <input id="onlineCodeInput" type="text" maxLength={4} placeholder="CODE" style={{
             background: "rgba(0,0,0,0.6)", border: "2px solid #00ffff", color: "#00ffff",
-            padding: "10px 14px", fontFamily: "inherit", fontSize: 22, textAlign: "center",
-            letterSpacing: 4, width: 140, borderRadius: 8, textTransform: "uppercase",
+            padding: "8px 12px", fontFamily: "inherit", fontSize: 18, textAlign: "center",
+            letterSpacing: 4, width: 120, borderRadius: 8, textTransform: "uppercase",
             outline: "none", boxShadow: "0 0 12px rgba(0,255,255,0.4)"
           }} />
           <br />
-          <button id="onlineJoinBtn" className="neon-btn" style={{ marginTop: 12 }}>
-            ▶ JOIN GAME
+          <button id="onlineJoinBtn" className="neon-btn" style={{ marginTop: 8, fontSize: 10, padding: "8px 14px" }}>
+            ▶ JOIN
           </button>
         </div>
         <div id="onlineStatus" style={{ marginTop: 24, color: "#00ff88", fontSize: 11, minHeight: 20, textShadow: "0 0 6px #00ff88" }}></div>
