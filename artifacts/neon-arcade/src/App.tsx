@@ -9,19 +9,11 @@ function App() {
         <div id="hud">
           <div id="score">000000</div>
           <div id="topCenter">
-            <div id="autoWrap">
-              <input type="checkbox" id="autofire" />
-              <label htmlFor="autofire">AUTO</label>
-            </div>
             <div id="level">LVL 1</div>
           </div>
           <div id="lives">
-            ♥♥♥<span style={{ opacity: 0.22 }}></span>
+            ♥♥♥♥♥<span style={{ opacity: 0.22 }}></span>
           </div>
-        </div>
-        <div id="powerBar">
-          <div id="powerFill"></div>
-          <div id="powerText"></div>
         </div>
       </div>
 
@@ -29,14 +21,24 @@ function App() {
         <div className="battle-panel battle-p1">
           <div className="bp-role">P1 ◀ WASD</div>
           <div id="p1Score">000000</div>
-          <div id="p1Lives">♥♥♥</div>
+          <div id="p1Lives">♥♥♥♥♥</div>
         </div>
         <div className="battle-panel battle-p2">
           <div className="bp-role">ARROWS ▶ P2</div>
           <div id="p2Score">000000</div>
-          <div id="p2Lives">♥♥♥</div>
+          <div id="p2Lives">♥♥♥♥♥</div>
         </div>
         <div id="arenaLevel" className="arena-level">LVL 1</div>
+      </div>
+
+      <div id="autoBar">
+        <input type="checkbox" id="autofire" />
+        <label htmlFor="autofire">AUTO-FIRE</label>
+      </div>
+
+      <div id="powerBar">
+        <div id="powerFill"></div>
+        <div id="powerText"></div>
       </div>
 
       <div id="pauseBtn">⏸</div>

@@ -16,14 +16,15 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 #score{color:#fff;font-size:13px;}
 #lives{color:var(--magenta);text-shadow:0 0 8px var(--magenta);font-size:14px;letter-spacing:3px;}
 #topCenter{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;}
-#autoWrap{display:flex;align-items:center;gap:5px;font-size:9px;background:rgba(0,0,0,.5);padding:5px 8px;border:1px solid rgba(0,255,255,.3);border-radius:6px;}
 #level{font-size:10px;color:var(--cyan);}
-#powerBar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(260px,68vw);height:14px;border:2px solid var(--cyan);background:rgba(0,0,0,.6);display:none;z-index:5;overflow:hidden;}
+#autoBar{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:5px;font-size:9px;background:rgba(0,0,0,.55);padding:5px 10px;border:1px solid rgba(0,255,255,.35);border-radius:6px;color:#8ff;text-shadow:0 0 4px var(--cyan);z-index:7;pointer-events:auto;}
+#autoBar input{width:14px;height:14px;accent-color:var(--magenta);margin:0;cursor:pointer;}
+#powerBar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(260px,68vw);height:14px;border:2px solid var(--cyan);background:rgba(0,0,0,.6);display:none;z-index:6;overflow:hidden;pointer-events:none;}
 #powerFill{height:100%;width:0%;transition:width .1s linear;}
 #powerText{position:absolute;top:-18px;width:100%;text-align:center;font-size:8px;color:var(--cyan);}
 #battleHUD{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;z-index:5;display:none;}
 .bp{position:absolute;background:rgba(0,0,0,.6);border-radius:10px;padding:8px 12px;font-size:10px;line-height:1.8;backdrop-filter:blur(6px);}
-.bp1{bottom:60px;left:12px;border:1px solid rgba(0,255,255,.4);color:var(--cyan);text-shadow:0 0 6px var(--cyan);}
+.bp1{top:12px;left:12px;border:1px solid rgba(0,255,255,.4);color:var(--cyan);text-shadow:0 0 6px var(--cyan);}
 .bp2{top:12px;right:12px;border:1px solid rgba(255,0,255,.4);color:var(--magenta);text-shadow:0 0 6px var(--magenta);}
 #arenaLevel{position:absolute;top:12px;left:50%;transform:translateX(-50%);font-size:9px;color:rgba(255,255,255,.75);text-shadow:0 0 6px #fff;}
 #pauseBtn{position:absolute;top:54px;right:12px;width:40px;height:40px;border:2px solid var(--cyan);background:rgba(0,0,0,.55);color:var(--cyan);display:flex;align-items:center;justify-content:center;border-radius:8px;cursor:pointer;z-index:6;font-size:16px;box-shadow:0 0 12px rgba(0,255,255,.5);pointer-events:auto;touch-action:manipulation;}
@@ -75,18 +76,18 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <div id="hud">
     <div id="score">000000</div>
     <div id="topCenter">
-      <div id="autoWrap"><input type="checkbox" id="autofire"><label for="autofire">AUTO</label></div>
       <div id="level">LVL 1</div>
     </div>
-    <div id="lives">&#9829;&#9829;&#9829;<span style="opacity:.22"></span></div>
+    <div id="lives">&#9829;&#9829;&#9829;&#9829;&#9829;<span style="opacity:.22"></span></div>
   </div>
-  <div id="powerBar"><div id="powerFill"></div><div id="powerText"></div></div>
 </div>
 <div id="battleHUD">
-  <div class="bp bp1"><div class="bp-role" id="bp1Role">P1 &#9664; WASD</div><div id="p1Score">000000</div><div id="p1Lives">&#9829;&#9829;&#9829;</div></div>
-  <div class="bp bp2"><div class="bp-role" id="bp2Role">ARROWS &#9654; P2</div><div id="p2Score">000000</div><div id="p2Lives">&#9829;&#9829;&#9829;</div></div>
+  <div class="bp bp1"><div class="bp-role" id="bp1Role">P1 &#9664; WASD</div><div id="p1Score">000000</div><div id="p1Lives">&#9829;&#9829;&#9829;&#9829;&#9829;</div></div>
+  <div class="bp bp2"><div class="bp-role" id="bp2Role">ARROWS &#9654; P2</div><div id="p2Score">000000</div><div id="p2Lives">&#9829;&#9829;&#9829;&#9829;&#9829;</div></div>
   <div id="arenaLevel">LVL 1</div>
 </div>
+<div id="autoBar"><input type="checkbox" id="autofire"><label for="autofire">AUTO-FIRE</label></div>
+<div id="powerBar"><div id="powerFill"></div><div id="powerText"></div></div>
 <div id="pauseBtn">&#9208;</div>
 <div id="musicBtn">&#9834;</div>
 <div id="netDbg" style="position:fixed;left:4px;top:4px;z-index:9999;font:11px monospace;color:#0f8;background:rgba(0,0,0,.85);padding:4px 7px;border-radius:4px;border:1px solid #0f8;pointer-events:none;line-height:1.3">MOB boot...</div>
@@ -326,13 +327,15 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   }
   function mkPlayer(cx,y,pw,ph,col,facing,shipId){
     var s=getShip(shipId);
-    return {x:cx-pw/2,y:y,w:pw,h:ph,speed:s.speed,cdMul:s.cdMul,targetX:cx-pw/2,cd:0,rapid:0,triple:0,shield:0,inv:0,justShot:false,score:0,lives:3,color:col,facing:facing,shipShape:s.shape};
+    return {x:cx-pw/2,y:y,w:pw,h:ph,speed:s.speed,cdMul:s.cdMul,targetX:cx-pw/2,cd:0,rapid:0,triple:0,shield:0,inv:0,justShot:false,score:0,lives:5,color:col,facing:facing,shipShape:s.shape};
   }
+  var MAX_LIVES=5;
   function heartStr(lives){
     var s=''; for(var i=0;i<Math.max(0,lives);i++) s+='&#9829;';
-    s+='<span style="opacity:.22">'; for(var j=0;j<Math.max(0,3-lives);j++) s+='&#9829;'; return s+'</span>';
+    s+='<span style="opacity:.22">'; for(var j=0;j<Math.max(0,MAX_LIVES-lives);j++) s+='&#9829;'; return s+'</span>';
   }
-  function showHUD(mode){ soloHUD.style.display=mode==='solo'?'':'none'; battleHUD.style.display=mode==='battle'?'':'none'; }
+  var autoBarEl=$('autoBar');
+  function showHUD(mode){ soloHUD.style.display=mode==='solo'?'':'none'; battleHUD.style.display=mode==='battle'?'':'none'; if(autoBarEl) autoBarEl.style.display='flex'; }
   function updateSoloHUD(){ scoreEl.textContent=String(p1.score).padStart(6,'0'); levelEl.textContent='LVL '+level; livesEl.innerHTML=heartStr(p1.lives); hiStart.textContent=String(highScore); }
   function updateBattleHUD(){ p1ScoreEl.textContent=String(p1.score).padStart(6,'0'); p1LivesEl.innerHTML=heartStr(p1.lives); p2ScoreEl.textContent=String(p2.score).padStart(6,'0'); p2LivesEl.innerHTML=heartStr(p2.lives); arenaLevelEl.textContent='LVL '+level; }
 
@@ -347,7 +350,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     var aH=$('autofire'), aS=$('autoStart');
     if(aH) aH.checked=autoFire; if(aS) aS.checked=autoFire;
     showHUD('solo'); updateSoloHUD();
-    powerBar.style.display='none';
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
   }
   function startBattle(){
@@ -364,7 +366,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(r1) r1.textContent='P1 \u25C0 WASD';
     if(r2) r2.textContent='ARROWS \u25B6 P2';
     showHUD('battle'); updateBattleHUD();
-    powerBar.style.display='none';
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
   }
   function togglePause(){
@@ -373,7 +374,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   }
   function returnToMenu(){
     state='start'; gameoverOv.classList.add('hidden'); pausedOv.classList.add('hidden');
-    startOv.classList.remove('hidden'); soloHUD.style.display=''; battleHUD.style.display='none'; updateCreditsUI();
+    startOv.classList.remove('hidden'); soloHUD.style.display=''; battleHUD.style.display='none'; if(autoBarEl) autoBarEl.style.display='none'; powerBar.style.display='none'; updateCreditsUI();
     teardownWS();
   }
   function endGame(winner){
@@ -437,7 +438,24 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(p.shield>0){ p.shield=0; shake=Math.max(shake,8); explode(p.x+p.w/2,p.y+p.h/2,p.color,10); vibrate(40); return false; }
     p.lives--; p.inv=2.0; shake=Math.max(shake,18); playExplode(); vibrate([60,30,80]); explode(p.x+p.w/2,p.y+p.h/2,who==='p1'?'#00ffff':'#ff00ff',28); return true;
   }
+  function pickActive(p){
+    if(!p) return null;
+    if(p.shield>0) return {t:p.shield,m:8,txt:'SHIELD',c:'#00ffff'};
+    if(p.triple>0) return {t:p.triple,m:8,txt:'TRIPLE',c:'#ff00ff'};
+    if(p.rapid>0) return {t:p.rapid,m:8,txt:'RAPID',c:'#0088ff'};
+    return null;
+  }
+  function updatePowerBarMulti(){
+    var a1=pickActive(p1), a2=pickActive(p2);
+    var active=null, label='';
+    if(a1&&a2){ active=(a1.t/a1.m)>=(a2.t/a2.m)?a1:a2; label='P1: '+a1.txt+' | P2: '+a2.txt; }
+    else if(a1){ active=a1; label='P1: '+a1.txt; }
+    else if(a2){ active=a2; label='P2: '+a2.txt; }
+    if(active){ powerBar.style.display='block'; powerFill.style.width=(active.t/active.m*100)+'%'; powerFill.style.background=active.c; powerText.textContent=label; }
+    else powerBar.style.display='none';
+  }
   function updatePowerBar(p){
+    if(gameMode==='battle'||onlineRole){ updatePowerBarMulti(); return; }
     var active=null;
     if(p.shield>0) active={t:p.shield,m:8,txt:'SHIELD',c:'#00ffff'};
     else if(p.triple>0) active={t:p.triple,m:8,txt:'TRIPLE',c:'#ff00ff'};
@@ -490,6 +508,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function updateBattle(dt){
     if(!p1||!p2) return;
     gridOffset=(gridOffset+dt*20)%40;
+    updatePowerBar(p1);
     var p1Alive=p1.lives>0, p2Alive=p2.lives>0;
     if(p1Alive) movePlayer(p1,keys['KeyA'],keys['KeyD'],touchP1,dt);
     if(onlineRole==='host'){
@@ -811,6 +830,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(r1) r1.textContent=onlineRole==='host'?'YOU (P1)':'OPPONENT';
     if(r2) r2.textContent=onlineRole==='client'?'YOU (P2)':'OPPONENT';
     showHUD('battle'); updateBattleHUD();
+    autoFire=true;
+    var aH=$('autofire'), aS=$('autoStart');
+    if(aH) aH.checked=true; if(aS) aS.checked=true;
     state='playing';
   }
   function sendHostState(){

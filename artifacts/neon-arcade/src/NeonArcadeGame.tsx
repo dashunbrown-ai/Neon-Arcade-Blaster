@@ -364,17 +364,20 @@ export default function NeonArcadeGame() {
         x: cx - pw / 2, y, w: pw, h: ph,
         speed: ship.speed, cdMul: ship.cdMul,
         targetX: cx - pw / 2, cd: 0, rapid: 0, triple: 0, shield: 0, inv: 0, justShot: false,
-        score: 0, lives: 3, color, facing, shipShape: ship.shape,
+        score: 0, lives: 5, color, facing, shipShape: ship.shape,
       };
     }
 
+    const autoBar = $("autoBar");
     function showHUD(mode: GameMode) {
       soloHUD.style.display = mode === "solo" ? "" : "none";
       battleHUD.style.display = mode === "battle" ? "" : "none";
+      autoBar.style.display = "flex";
     }
 
+    const MAX_LIVES = 5;
     function heartStr(lives: number) {
-      return "♥".repeat(Math.max(0, lives)) + `<span style="opacity:.22">${"♥".repeat(Math.max(0, 3 - lives))}</span>`;
+      return "♥".repeat(Math.max(0, lives)) + `<span style="opacity:.22">${"♥".repeat(Math.max(0, MAX_LIVES - lives))}</span>`;
     }
 
     function updateSoloHUD() {
@@ -407,7 +410,6 @@ export default function NeonArcadeGame() {
       if (aHud) aHud.checked = autoFire;
       if (aStart) aStart.checked = autoFire;
       showHUD("solo"); updateSoloHUD();
-      powerBar.style.display = "none";
       state = "playing";
       startOverlay.classList.add("hidden");
       gameoverOverlay.classList.add("hidden");
@@ -427,7 +429,6 @@ export default function NeonArcadeGame() {
       if (aHud2) aHud2.checked = autoFire;
       if (aSt2) aSt2.checked = autoFire;
       showHUD("battle"); updateBattleHUD();
-      powerBar.style.display = "none";
       const bp1 = document.querySelector(".battle-p1 .bp-role") as HTMLElement | null;
       const bp2 = document.querySelector(".battle-p2 .bp-role") as HTMLElement | null;
       if (bp1) bp1.textContent = "P1 \u25C0 WASD";
@@ -522,12 +523,16 @@ export default function NeonArcadeGame() {
       netRemoteInput = { x: 0.65, shoot: false };
       netLocalInput = { x: 0.5, shoot: false };
       showHUD("battle"); updateBattleHUD();
-      powerBar.style.display = "none";
       // Update battle HUD labels so each side knows which ship is theirs
       const bp1Label = document.querySelector(".battle-p1 .bp-role") as HTMLElement | null;
       const bp2Label = document.querySelector(".battle-p2 .bp-role") as HTMLElement | null;
       if (bp1Label) bp1Label.textContent = onlineRole === "host" ? "YOU (P1)" : "OPPONENT";
       if (bp2Label) bp2Label.textContent = onlineRole === "client" ? "YOU (P2)" : "OPPONENT";
+      autoFire = true;
+      const aOn = document.getElementById("autofire") as HTMLInputElement | null;
+      const aOnS = document.getElementById("autoStart") as HTMLInputElement | null;
+      if (aOn) aOn.checked = true;
+      if (aOnS) aOnS.checked = true;
       state = "playing";
       startOverlay.classList.add("hidden");
       gameoverOverlay.classList.add("hidden");
@@ -679,6 +684,8 @@ export default function NeonArcadeGame() {
       startOverlay.classList.remove("hidden");
       soloHUD.style.display = "";
       battleHUD.style.display = "none";
+      autoBar.style.display = "none";
+      powerBar.style.display = "none";
       teardownWS();
       updateCreditsUI();
     }
@@ -783,16 +790,30 @@ export default function NeonArcadeGame() {
       return true;
     }
 
+    function pickActive(p: Player | null) {
+      if (!p) return null;
+      if (p.shield > 0) return { t: p.shield, m: 8, txt: "SHIELD", c: "#00ffff" };
+      if (p.triple > 0) return { t: p.triple, m: 8, txt: "TRIPLE", c: "#ff00ff" };
+      if (p.rapid > 0) return { t: p.rapid, m: 8, txt: "RAPID", c: "#0088ff" };
+      return null;
+    }
     function updatePowerBar(p: Player) {
-      let active: { t: number; m: number; txt: string; c: string } | null = null;
-      if (p.shield > 0) active = { t: p.shield, m: 8, txt: "SHIELD", c: "#00ffff" };
-      else if (p.triple > 0) active = { t: p.triple, m: 8, txt: "TRIPLE", c: "#ff00ff" };
-      else if (p.rapid > 0) active = { t: p.rapid, m: 8, txt: "RAPID", c: "#0088ff" };
+      let active = pickActive(p);
+      let label = active ? active.txt : "";
+      if (gameMode === "battle" || onlineRole !== "none") {
+        const a1 = pickActive(p1), a2 = pickActive(p2);
+        if (a1 && a2) {
+          active = (a1.t / a1.m) >= (a2.t / a2.m) ? a1 : a2;
+          label = "P1: " + a1.txt + " | P2: " + a2.txt;
+        } else if (a1) { active = a1; label = "P1: " + a1.txt; }
+        else if (a2) { active = a2; label = "P2: " + a2.txt; }
+        else active = null;
+      }
       if (active) {
         powerBar.style.display = "block";
         powerFill.style.width = (active.t / active.m * 100) + "%";
         powerFill.style.background = active.c;
-        powerText.textContent = active.txt;
+        powerText.textContent = label;
       } else powerBar.style.display = "none";
     }
 
@@ -887,6 +908,7 @@ export default function NeonArcadeGame() {
     function updateBattle(dt: number) {
       if (!p1 || !p2) return;
       gridOffset = (gridOffset + dt * 20) % 40;
+      updatePowerBar(p1);
       const p1Alive = p1.lives > 0, p2Alive = p2.lives > 0;
 
       if (p1Alive) movePlayer(p1, keys["KeyA"], keys["KeyD"], touchP1, dt);

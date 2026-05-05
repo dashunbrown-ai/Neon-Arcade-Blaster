@@ -72,26 +72,6 @@ html, body, #root {
   opacity: 0.9;
 }
 
-#autoWrap {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  background: rgba(0, 0, 0, 0.5);
-  padding: 6px 10px;
-  border: 1px solid rgba(0, 255, 255, 0.3);
-  border-radius: 6px;
-  backdrop-filter: blur(4px);
-}
-
-#autofire {
-  accent-color: var(--magenta);
-  width: 16px;
-  height: 16px;
-  cursor: pointer;
-}
-
 #powerBar {
   position: absolute;
   bottom: 18px;
@@ -103,8 +83,38 @@ html, body, #root {
   background: rgba(0, 0, 0, 0.6);
   box-shadow: 0 0 12px var(--cyan), inset 0 0 12px rgba(0, 255, 255, 0.2);
   display: none;
-  z-index: 5;
+  z-index: 6;
   overflow: hidden;
+  pointer-events: none;
+}
+
+#autoBar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 6px 12px;
+  border: 1px solid rgba(0, 255, 255, 0.35);
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+  pointer-events: auto;
+  z-index: 7;
+  color: #8ff;
+  font-family: 'Press Start 2P', monospace;
+  text-shadow: 0 0 4px var(--cyan);
+}
+
+#autoBar input {
+  accent-color: var(--magenta);
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  margin: 0;
 }
 
 #powerFill {
@@ -161,7 +171,7 @@ html, body, #root {
 }
 
 .battle-p1 {
-  bottom: 64px;
+  top: 14px;
   left: 14px;
   border: 1px solid rgba(0, 255, 255, 0.45);
   color: var(--cyan);
