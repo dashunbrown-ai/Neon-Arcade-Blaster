@@ -680,14 +680,14 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     ws.onclose=function(){ if(state==='playing'&&onlineRole){ onlineStatus.textContent='Opponent disconnected'; endGame(onlineRole==='host'?'p1':'p2'); } };
   }
   function hostGame(){
-    onlineRole='host'; onlineStatus.textContent='Connecting...';
-    ensureWS(function(){ ws.send(JSON.stringify({t:'create'})); onlineStatus.textContent='Creating room...'; });
+    onlineStatus.textContent='Connecting...';
+    ensureWS(function(){ onlineRole='host'; ws.send(JSON.stringify({t:'create'})); onlineStatus.textContent='Creating room...'; });
   }
   function joinGame(){
     var code=(onlineCodeInput.value||'').toUpperCase().trim();
     if(code.length!==4){ onlineStatus.textContent='Code must be 4 characters'; return; }
-    onlineRole='client'; onlineStatus.textContent='Connecting...';
-    ensureWS(function(){ ws.send(JSON.stringify({t:'join',code:code})); onlineStatus.textContent='Joining '+code+'...'; });
+    onlineStatus.textContent='Connecting...';
+    ensureWS(function(){ onlineRole='client'; ws.send(JSON.stringify({t:'join',code:code})); onlineStatus.textContent='Joining '+code+'...'; });
   }
   function onWSMessage(ev){
     netRecvCount++; lastRecvAt=Date.now();
