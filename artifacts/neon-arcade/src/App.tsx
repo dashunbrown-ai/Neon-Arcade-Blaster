@@ -146,6 +146,9 @@ function App() {
       <div id="paused" className="overlay hidden">
         <h1>PAUSED</h1>
         <p>Press P or Tap to Resume</p>
+        <button id="pausedMenuBtn" className="nbtn nbtn-m" style={{ marginTop: 18 }}>
+          MAIN MENU
+        </button>
       </div>
 
       <div id="gameover" className="overlay hidden">

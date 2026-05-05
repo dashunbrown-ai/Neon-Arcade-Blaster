@@ -1391,6 +1391,7 @@ export default function NeonArcadeGame() {
     menuBtn?.addEventListener("click", returnToMenu);
     $("pauseBtn")?.addEventListener("click", togglePause);
     $("paused")?.addEventListener("click", togglePause);
+    $("pausedMenuBtn")?.addEventListener("click", (e) => { e.stopPropagation(); returnToMenu(); });
     $("musicBtn")?.addEventListener("click", toggleMusic);
     document.getElementById("onlineBtn")?.addEventListener("click", openOnlineMenu);
     document.getElementById("quickPlayBtn")?.addEventListener("click", () => { quickPlay(); });

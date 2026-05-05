@@ -138,7 +138,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <div id="onlineStatus" style="font-size:9px;color:#8ff;margin:10px 0;min-height:14px;"></div>
   <button id="onlineBackBtn" class="nbtn" style="margin-top:8px">&#9664; BACK</button>
 </div>
-<div id="paused" class="overlay hidden"><h1>PAUSED</h1><p>Tap to Resume</p></div>
+<div id="paused" class="overlay hidden"><h1>PAUSED</h1><p>Tap background to Resume</p><button id="pausedMenuBtn" class="nbtn nbtn-m" style="margin-top:18px">MAIN MENU</button></div>
 <div id="gameover" class="overlay hidden">
   <h1>GAME OVER</h1>
   <div id="winnerText" class="winner-text"></div>
@@ -921,6 +921,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 
   $('pauseBtn').addEventListener('click',togglePause);
   $('paused').addEventListener('click',togglePause);
+  $('pausedMenuBtn').addEventListener('click',function(e){ e.stopPropagation(); returnToMenu(); });
   $('musicBtn').addEventListener('click',toggleMusic);
   function syncAuto(v){ autoFire=v; savedAuto=v; localStorage.setItem('neonAuto',v?'on':'off');
     var a1=$('autofire'), a2=$('autoStart'); if(a1) a1.checked=v; if(a2) a2.checked=v; }
