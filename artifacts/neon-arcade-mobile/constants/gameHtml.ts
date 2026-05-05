@@ -690,9 +690,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     for(var x=-60+gx;x<W+60;x+=60){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
     ctx.strokeStyle='rgba(0,255,255,.1)';
     for(var y=-40;y<H+40;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
-    ctx.setLineDash([14,8]);ctx.strokeStyle='rgba(255,255,255,.2)';ctx.lineWidth=2;ctx.shadowBlur=12;ctx.shadowColor='#fff';
-    ctx.beginPath();ctx.moveTo(0,mid);ctx.lineTo(W,mid);ctx.stroke();
-    ctx.setLineDash([]);ctx.restore();
+    ctx.restore();
   }
   function drawShip(p){
     ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);
