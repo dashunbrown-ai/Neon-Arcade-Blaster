@@ -203,6 +203,7 @@ export default function NeonArcadeGame() {
     let credits = parseInt(localStorage.getItem("neonCredits") || "0");
     let musicOn = localStorage.getItem("neonMusic") !== "off";
     let savedAuto = localStorage.getItem("neonAuto") === "on";
+    let vibrateOn = localStorage.getItem("neonVibrate") !== "off";
     let musicTimeoutId: number | null = null;
     let ownedShips: string[] = JSON.parse(localStorage.getItem("neonOwnedShips") || '["viper"]');
     let currentShipId = localStorage.getItem("neonCurrentShip") || "viper";
@@ -361,6 +362,7 @@ export default function NeonArcadeGame() {
     const playHit = () => beep({ freq: 220, dur: 0.04, type: "sawtooth", vol: 0.06 });
 
     function vibrate(ms: number | number[]) {
+      if (!vibrateOn) return;
       try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
       try {
         const w: any = window;
@@ -1392,6 +1394,57 @@ export default function NeonArcadeGame() {
     $("pauseBtn")?.addEventListener("click", togglePause);
     $("paused")?.addEventListener("click", togglePause);
     $("pausedMenuBtn")?.addEventListener("click", (e) => { e.stopPropagation(); returnToMenu(); });
+
+    const settingsOverlay = $("settings");
+    const setMusicBtn = $("setMusicBtn");
+    const setVibrateBtn = $("setVibrateBtn");
+    const setAutoBtn = $("setAutoBtn");
+    const resetMsg = $("resetMsg");
+    function styleToggle(btn: HTMLElement, on: boolean) {
+      btn.textContent = on ? "ON" : "OFF";
+      btn.style.borderColor = on ? "#00ff88" : "#ff5555";
+      btn.style.color = on ? "#00ff88" : "#ff5555";
+      btn.style.textShadow = on ? "0 0 6px #00ff88" : "0 0 6px #ff5555";
+      btn.style.boxShadow = on ? "0 0 14px rgba(0,255,136,0.5)" : "0 0 14px rgba(255,85,85,0.4)";
+    }
+    function refreshSettingsUI() {
+      styleToggle(setMusicBtn, musicOn);
+      styleToggle(setVibrateBtn, vibrateOn);
+      styleToggle(setAutoBtn, savedAuto);
+    }
+    function openSettings() { startOverlay.classList.add("hidden"); settingsOverlay.classList.remove("hidden"); resetMsg.textContent = ""; refreshSettingsUI(); }
+    function closeSettings() { settingsOverlay.classList.add("hidden"); startOverlay.classList.remove("hidden"); }
+    $("settingsBtn")?.addEventListener("click", openSettings);
+    $("settingsBackBtn")?.addEventListener("click", closeSettings);
+    setMusicBtn.addEventListener("click", () => { toggleMusic(); refreshSettingsUI(); });
+    setVibrateBtn.addEventListener("click", () => {
+      vibrateOn = !vibrateOn;
+      localStorage.setItem("neonVibrate", vibrateOn ? "on" : "off");
+      if (vibrateOn) vibrate(30);
+      refreshSettingsUI();
+    });
+    setAutoBtn.addEventListener("click", () => {
+      const v = !savedAuto;
+      autoFire = v; savedAuto = v;
+      localStorage.setItem("neonAuto", v ? "on" : "off");
+      if (autoFireEl) autoFireEl.checked = v;
+      const aSt = $("autoStart") as HTMLInputElement | null; if (aSt) aSt.checked = v;
+      refreshSettingsUI();
+    });
+    $("resetProgressBtn")?.addEventListener("click", () => {
+      if (!confirm("Reset all progress? This will erase your high score, credits and unlocked ships.")) return;
+      localStorage.removeItem("neonCredits");
+      localStorage.removeItem("neonOwnedShips");
+      localStorage.removeItem("neonCurrentShip");
+      localStorage.removeItem("neonArcadeHigh");
+      credits = 0;
+      ownedShips = ["viper"];
+      currentShipId = "viper";
+      highScore = 0;
+      updateCreditsUI();
+      highStart.textContent = "0";
+      resetMsg.textContent = "✔ PROGRESS RESET";
+    });
     $("musicBtn")?.addEventListener("click", toggleMusic);
     document.getElementById("onlineBtn")?.addEventListener("click", openOnlineMenu);
     document.getElementById("quickPlayBtn")?.addEventListener("click", () => { quickPlay(); });

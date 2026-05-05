@@ -78,6 +78,9 @@ function App() {
           <button id="hangarBtn" className="neon-btn" style={{ borderColor: "#ffdd33", boxShadow: "0 0 18px #ffdd33, inset 0 0 18px rgba(255,221,51,0.12)", textShadow: "0 0 8px #ffdd33" }}>
             🛸 SHIP HANGAR
           </button>
+          <button id="settingsBtn" className="neon-btn" style={{ borderColor: "#bbbbff", boxShadow: "0 0 18px #bbbbff, inset 0 0 18px rgba(187,187,255,0.12)", textShadow: "0 0 8px #bbbbff", color: "#ddddff" }}>
+            ⚙ SETTINGS
+          </button>
         </div>
         <div className="battle-hint">
           <p>SOLO: ARROWS/WASD + SPACE • DRAG TO MOVE</p>
@@ -141,6 +144,29 @@ function App() {
         <p style={{ color: "#888", fontSize: 9, marginTop: 14, maxWidth: 320 }}>
           Host plays as CYAN (bottom). Joiner plays as MAGENTA (top). Auto-fire is on for online play.
         </p>
+      </div>
+
+      <div id="settings" className="overlay hidden">
+        <h1 className="neon-title" style={{ fontSize: "clamp(20px,6vw,46px)" }}>SETTINGS</h1>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 18, width: "min(360px,90vw)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <span style={{ color: "#aef", fontSize: 11 }}>♪ MUSIC</span>
+            <button id="setMusicBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 16px", minWidth: 80 }}>ON</button>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <span style={{ color: "#aef", fontSize: 11 }}>📳 VIBRATION</span>
+            <button id="setVibrateBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 16px", minWidth: 80 }}>ON</button>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <span style={{ color: "#aef", fontSize: 11 }}>🔫 AUTO-FIRE</span>
+            <button id="setAutoBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 16px", minWidth: 80 }}>OFF</button>
+          </div>
+          <button id="resetProgressBtn" className="neon-btn" style={{ marginTop: 12, borderColor: "#ff5555", color: "#ff5555", boxShadow: "0 0 14px rgba(255,85,85,0.5), inset 0 0 14px rgba(255,85,85,0.12)", textShadow: "0 0 6px #ff5555", fontSize: 10 }}>
+            ⚠ RESET PROGRESS
+          </button>
+          <div id="resetMsg" style={{ minHeight: 14, fontSize: 9, color: "#ffdd33", textAlign: "center" }}></div>
+        </div>
+        <button id="settingsBackBtn" className="neon-btn" style={{ marginTop: 18 }}>◀ BACK</button>
       </div>
 
       <div id="paused" className="overlay hidden">
