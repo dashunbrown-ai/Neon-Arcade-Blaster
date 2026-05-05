@@ -216,6 +216,17 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <button id="menuBtn" class="nbtn nbtn-m" style="margin-top:8px">MAIN MENU</button>
 </div>
 <script>
+window.addEventListener('error',function(ev){
+  try{
+    var d=document.getElementById('__jserr');
+    if(!d){ d=document.createElement('div'); d.id='__jserr';
+      d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#900;color:#fff;font:11px/1.3 monospace;padding:10px;white-space:pre-wrap;max-height:60vh;overflow:auto;';
+      (document.body||document.documentElement).appendChild(d);
+    }
+    var msg=(ev&&ev.error&&(ev.error.stack||ev.error.message))||(ev&&ev.message)||String(ev);
+    d.textContent='JS ERROR @ '+(ev.filename||'?')+':'+(ev.lineno||'?')+'\\n'+msg;
+  }catch(e){}
+});
 (function(){
   var WS_URL='__WS_URL__';
   var API_URL='__API_URL__';
