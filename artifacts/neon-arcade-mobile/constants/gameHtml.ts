@@ -102,6 +102,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     <button id="battleBtn" class="nbtn nbtn-m">&#9876; 2P BATTLE ARENA</button>
     <button id="onlineBtn" class="nbtn nbtn-o">&#127760; ONLINE BATTLE</button>
     <button id="hangarBtn" class="nbtn nbtn-g">&#128760; SHIP HANGAR</button>
+    <button id="storeBtn" class="nbtn" style="border-color:#ffdd33;box-shadow:0 0 16px #ffdd33,inset 0 0 16px rgba(255,221,51,.12);text-shadow:0 0 8px #ffdd33;color:#ffdd33;">&#128176; BUY CREDITS</button>
     <button id="settingsBtn" class="nbtn" style="border-color:#bbbbff;box-shadow:0 0 16px #bbbbff,inset 0 0 16px rgba(187,187,255,.12);text-shadow:0 0 8px #bbbbff;color:#ddddff;">&#9881; SETTINGS</button>
   </div>
   <div class="bhint">
@@ -138,6 +139,29 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   </div>
   <div id="onlineStatus" style="font-size:9px;color:#8ff;margin:10px 0;min-height:14px;"></div>
   <button id="onlineBackBtn" class="nbtn" style="margin-top:8px">&#9664; BACK</button>
+</div>
+<div id="store" class="overlay hidden">
+  <h1 class="neon-title" style="font-size:clamp(20px,7vw,46px);color:#ffdd33;text-shadow:0 0 10px #ffdd33,0 0 24px #ffdd33;">CREDIT<br>STORE</h1>
+  <div class="high"><span class="cred">CREDITS: <span id="crStore">0</span></span></div>
+  <div id="storeMsg" style="min-height:16px;font-size:10px;color:#00ff88;text-align:center;margin:8px 0;text-shadow:0 0 6px #00ff88;"></div>
+  <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;width:min(360px,92vw);">
+    <button id="watchAdBtn" class="nbtn" style="border-color:#00ff88;color:#00ff88;text-shadow:0 0 8px #00ff88;box-shadow:0 0 16px rgba(0,255,136,.5),inset 0 0 16px rgba(0,255,136,.12);font-size:11px;padding:14px;min-height:54px;">
+      &#127916; WATCH AD &nbsp;&middot;&nbsp; +25 CREDITS
+    </button>
+    <button class="storeIap nbtn" data-sku="credits_100" data-credits="100" data-price="$0.99" style="font-size:11px;padding:14px;min-height:54px;">
+      &#128176; 100 CREDITS &nbsp;&middot;&nbsp; $0.99
+    </button>
+    <button class="storeIap nbtn nbtn-m" data-sku="credits_600" data-credits="600" data-price="$4.99" style="font-size:11px;padding:14px;min-height:54px;">
+      &#128176;&#128176; 600 CREDITS &nbsp;&middot;&nbsp; $4.99 &nbsp;<span style="font-size:8px;color:#ffdd33;">BEST VALUE</span>
+    </button>
+    <button id="removeAdsBtn" class="nbtn" data-sku="remove_ads" data-price="$2.99" style="border-color:#ff66cc;color:#ff66cc;text-shadow:0 0 8px #ff66cc;box-shadow:0 0 14px rgba(255,102,204,.5),inset 0 0 14px rgba(255,102,204,.12);font-size:10px;padding:12px;min-height:50px;">
+      &#9988; REMOVE ADS &nbsp;&middot;&nbsp; $2.99
+    </button>
+  </div>
+  <div style="font-size:8px;color:#668;margin-top:14px;text-align:center;width:min(340px,90vw);line-height:1.4;">
+    One-time purchases billed to your Apple ID. Credits are consumable in-game and have no real-world value. Remove Ads is a one-time purchase restorable via the Settings menu.
+  </div>
+  <button id="storeBackBtn" class="nbtn" style="margin-top:14px;min-height:44px;">&#9664; BACK</button>
 </div>
 <div id="settings" class="overlay hidden">
   <h1 class="neon-title" style="font-size:clamp(20px,7vw,46px)">SETTINGS</h1>
@@ -318,7 +342,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
         if(selected){ btn.textContent='EQUIPPED'; btn.className='sb eq'; btn.disabled=true; }
         else if(owned){ btn.textContent='SELECT'; btn.onclick=function(){ currentShipId=ship.id; saveProgress(); renderShipsGrid(); }; }
         else if(credits>=ship.cost){ btn.textContent='BUY '+ship.cost; btn.onclick=function(){ if(credits>=ship.cost&&ownedShips.indexOf(ship.id)<0){ credits-=ship.cost; ownedShips.push(ship.id); currentShipId=ship.id; saveProgress(); updateCreditsUI(); renderShipsGrid(); playPower(); } }; }
-        else{ btn.textContent='NEED '+ship.cost; btn.className='sb no'; btn.disabled=true; }
+        else { btn.textContent='\uD83D\uDD12 NEED '+(ship.cost-credits); btn.className='sb no'; btn.style.opacity='.85'; btn.onclick=function(){ shipSelOv.classList.add('hidden'); openStore(); }; }
         card.appendChild(cv); card.appendChild(name); card.appendChild(cost); card.appendChild(stats); card.appendChild(btn);
         shipsGridEl.appendChild(card);
       })(SHIPS[i]);
@@ -964,6 +988,78 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(!postNative({type:'restorePurchases'})){ resetMsg.style.color='#8ff'; resetMsg.textContent='No purchases to restore.'; setTimeout(function(){ resetMsg.textContent=''; resetMsg.style.color='#ffdd33'; },1800); }
   });
   var verEl=$('appVer'); if(verEl) verEl.textContent='1.0.0';
+
+  // ===== Credit Store (IAP + Rewarded Ad stubs) =====
+  var storeOv=$('store'), crStore=$('crStore'), storeMsg=$('storeMsg');
+  var noAds=localStorage.getItem('neonNoAds')==='on';
+  var _storeMsgTimer=null;
+  function showStoreMsg(text,color,sticky){ if(!storeMsg) return; if(_storeMsgTimer){ clearTimeout(_storeMsgTimer); _storeMsgTimer=null; } storeMsg.style.color=color||'#00ff88'; storeMsg.style.textShadow='0 0 6px '+(color||'#00ff88'); storeMsg.textContent=text; if(!sticky){ _storeMsgTimer=setTimeout(function(){ if(storeMsg.textContent===text) storeMsg.textContent=''; _storeMsgTimer=null; },5000); } }
+  function refreshStoreUI(){ if(crStore) crStore.textContent=String(credits); var ra=$('removeAdsBtn'); if(ra&&noAds){ ra.disabled=true; ra.style.opacity='.5'; ra.textContent='\u2714 ADS REMOVED'; } }
+  function openStore(){ startOv.classList.add('hidden'); storeOv.classList.remove('hidden'); if(storeMsg) storeMsg.textContent=''; refreshStoreUI(); }
+  function closeStore(){ storeOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
+  function grantCredits(n){ credits+=n; saveProgress(); updateCreditsUI(); refreshStoreUI(); playPower&&playPower(); }
+  // Native bridge will call window.__creditGrant(n) / window.__purchaseResult({sku,ok,msg}) / window.__adResult({ok,msg})
+  window.__creditGrant=function(n){ var v=parseInt(n,10); if(!isNaN(v)&&v>0){ grantCredits(v); showStoreMsg('+'+v+' CREDITS!','#00ff88'); } };
+  window.__purchaseResult=function(r){
+    if(!r) return;
+    if(r.ok){
+      if(r.sku==='remove_ads'){ noAds=true; localStorage.setItem('neonNoAds','on'); refreshStoreUI(); showStoreMsg('ADS REMOVED!','#ff66cc'); }
+      else if(r.sku==='credits_100'){ grantCredits(100); showStoreMsg('+100 CREDITS!','#00ff88'); }
+      else if(r.sku==='credits_600'){ grantCredits(600); showStoreMsg('+600 CREDITS!','#00ff88'); }
+    } else {
+      showStoreMsg(r.msg||'PURCHASE CANCELLED','#ff5555',true);
+    }
+  };
+  window.__adResult=function(r){ if(r&&r.ok){ grantCredits(25); showStoreMsg('+25 CREDITS!','#00ff88'); } else { showStoreMsg((r&&r.msg)||'AD UNAVAILABLE','#ff5555'); } };
+
+  // Pending-state lock prevents multi-tap credit grants / duplicate purchase sheets.
+  var _storePending=false;
+  function lockStore(label){
+    if(_storePending) return false;
+    _storePending=true;
+    var ids=['watchAdBtn','removeAdsBtn','storeBackBtn'];
+    for(var i=0;i<ids.length;i++){ var el=$(ids[i]); if(el){ el.disabled=true; el.style.opacity='.5'; } }
+    var ips=document.querySelectorAll('.storeIap'); for(var j=0;j<ips.length;j++){ ips[j].disabled=true; ips[j].style.opacity='.5'; }
+    if(label) showStoreMsg(label,'#aef');
+    return true;
+  }
+  function unlockStore(){
+    _storePending=false;
+    var ids=['watchAdBtn','removeAdsBtn','storeBackBtn'];
+    for(var i=0;i<ids.length;i++){ var el=$(ids[i]); if(el){ el.disabled=false; el.style.opacity=''; } }
+    var ips=document.querySelectorAll('.storeIap'); for(var j=0;j<ips.length;j++){ ips[j].disabled=false; ips[j].style.opacity=''; }
+    refreshStoreUI();
+  }
+  // Wrap callbacks so they always release the lock.
+  var _origAdResult=window.__adResult, _origPurchaseResult=window.__purchaseResult;
+  window.__adResult=function(r){ try{ _origAdResult(r); } finally { unlockStore(); } };
+  window.__purchaseResult=function(r){ try{ _origPurchaseResult(r); } finally { unlockStore(); } };
+
+  if($('storeBtn')) $('storeBtn').addEventListener('click',openStore);
+  if($('storeBackBtn')) $('storeBackBtn').addEventListener('click',function(){ if(_storePending) return; closeStore(); });
+  if($('watchAdBtn')) $('watchAdBtn').addEventListener('click',function(){
+    if(!lockStore('LOADING AD...')) return;
+    if(!postNative({type:'watchAd',reward:25})){
+      // Web fallback: simulate a 2s "ad" then grant credits so dev preview works.
+      setTimeout(function(){ window.__adResult({ok:true}); },2000);
+    }
+  });
+  var iapButtons=document.querySelectorAll('.storeIap'); for(var ix=0;ix<iapButtons.length;ix++){
+    iapButtons[ix].addEventListener('click',function(ev){
+      var b=ev.currentTarget, sku=b.getAttribute('data-sku'), price=b.getAttribute('data-price');
+      if(!lockStore('OPENING STORE...')) return;
+      if(!postNative({type:'purchase',sku:sku,price:price})){
+        setTimeout(function(){ window.__purchaseResult({sku:sku,ok:false,msg:'IAP NOT AVAILABLE IN PREVIEW'}); },800);
+      }
+    });
+  }
+  if($('removeAdsBtn')) $('removeAdsBtn').addEventListener('click',function(){
+    if(noAds) return;
+    if(!lockStore('OPENING STORE...')) return;
+    if(!postNative({type:'purchase',sku:'remove_ads',price:'$2.99'})){
+      setTimeout(function(){ window.__purchaseResult({sku:'remove_ads',ok:false,msg:'IAP NOT AVAILABLE IN PREVIEW'}); },800);
+    }
+  });
   setMusicBtn.addEventListener('click',function(){ toggleMusic(); refreshSettingsUI(); });
   setSoundBtn.addEventListener('click',function(){ soundOn=!soundOn; localStorage.setItem('neonSound',soundOn?'on':'off'); if(soundOn) playLaser(); refreshSettingsUI(); });
   setVibrateBtn.addEventListener('click',function(){ vibrateOn=!vibrateOn; localStorage.setItem('neonVibrate',vibrateOn?'on':'off'); if(vibrateOn) vibrate(30); refreshSettingsUI(); });

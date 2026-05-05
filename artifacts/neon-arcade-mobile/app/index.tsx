@@ -36,6 +36,69 @@ function buildHtml(): string {
   );
 }
 
+function injectJs(ref: React.RefObject<WebView | null>, code: string) {
+  try {
+    ref.current?.injectJavaScript(code + "; true;");
+  } catch {
+    /* noop */
+  }
+}
+
+function handleWebMessage(
+  msg: { type?: string; [k: string]: unknown },
+  inject: (code: string) => void,
+) {
+  if (msg?.type === "vibrate") {
+    const v = msg.ms as number | number[] | undefined;
+    if (typeof v === "number") Vibration.vibrate(v);
+    else if (Array.isArray(v)) Vibration.vibrate(v);
+  } else if (msg?.type === "openUrl" && typeof msg.url === "string") {
+    WebBrowser.openBrowserAsync(msg.url).catch(() => {});
+  } else if (msg?.type === "restorePurchases") {
+    Alert.alert(
+      "Restore Purchases",
+      "No purchases to restore yet. In-app purchases will be enabled in a future update.",
+    );
+  } else if (msg?.type === "watchAd") {
+    // TODO: replace with react-native-google-mobile-ads RewardedAd flow.
+    // For now, simulate a successful rewarded video so the credit grant flow is testable.
+    const adOk = JSON.stringify({ ok: true });
+    const adCancel = JSON.stringify({ ok: false, msg: "AD CANCELLED" });
+    Alert.alert(
+      "Watch Ad",
+      "Rewarded video ads will be enabled in a future update.\n\nGrant 25 test credits now?",
+      [
+        { text: "Cancel", style: "cancel", onPress: () => inject(`window.__adResult&&window.__adResult(${adCancel})`) },
+        { text: "Grant", onPress: () => inject(`window.__adResult&&window.__adResult(${adOk})`) },
+      ],
+      { cancelable: false, onDismiss: () => inject(`window.__adResult&&window.__adResult(${adCancel})`) },
+    );
+  } else if (msg?.type === "purchase" && typeof msg.sku === "string") {
+    // TODO: replace with RevenueCat / expo-iap purchase flow.
+    // Allowlist SKUs to prevent the WebView from invoking arbitrary purchase callbacks.
+    const ALLOWED_SKUS = new Set(["credits_100", "credits_600", "remove_ads"]);
+    const sku = msg.sku;
+    const price = typeof msg.price === "string" ? msg.price : "";
+    if (!ALLOWED_SKUS.has(sku)) {
+      inject(
+        `window.__purchaseResult&&window.__purchaseResult(${JSON.stringify({ sku, ok: false, msg: "UNKNOWN SKU" })})`,
+      );
+      return;
+    }
+    const okPayload = JSON.stringify({ sku, ok: true });
+    const cancelPayload = JSON.stringify({ sku, ok: false, msg: "CANCELLED" });
+    Alert.alert(
+      "In-App Purchase",
+      `Purchase "${sku}" ${price}\n\nReal billing will be enabled in a future update. Simulate a successful purchase now?`,
+      [
+        { text: "Cancel", style: "cancel", onPress: () => inject(`window.__purchaseResult&&window.__purchaseResult(${cancelPayload})`) },
+        { text: "Simulate Buy", onPress: () => inject(`window.__purchaseResult&&window.__purchaseResult(${okPayload})`) },
+      ],
+      { cancelable: false, onDismiss: () => inject(`window.__purchaseResult&&window.__purchaseResult(${cancelPayload})`) },
+    );
+  }
+}
+
 function WebGame() {
   if (Platform.OS === "web") {
     const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -61,9 +124,11 @@ function WebGame() {
     );
   }
 
+  const wvRef = useRef<WebView>(null);
   return (
     <View style={styles.container}>
       <WebView
+        ref={wvRef}
         source={{ html: buildHtml() }}
         style={styles.webview}
         scrollEnabled={false}
@@ -80,18 +145,7 @@ function WebGame() {
         onMessage={(e: WebViewMessageEvent) => {
           try {
             const msg = JSON.parse(e.nativeEvent.data);
-            if (msg?.type === "vibrate") {
-              const v = msg.ms;
-              if (typeof v === "number") Vibration.vibrate(v);
-              else if (Array.isArray(v)) Vibration.vibrate(v);
-            } else if (msg?.type === "openUrl" && typeof msg.url === "string") {
-              WebBrowser.openBrowserAsync(msg.url).catch(() => {});
-            } else if (msg?.type === "restorePurchases") {
-              Alert.alert(
-                "Restore Purchases",
-                "No purchases to restore yet. In-app purchases will be enabled in a future update.",
-              );
-            }
+            handleWebMessage(msg, (code) => injectJs(wvRef, code));
           } catch {}
         }}
       />
