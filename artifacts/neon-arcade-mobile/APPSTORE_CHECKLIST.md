@@ -105,16 +105,20 @@ When you choose one, you'll also need to:
 3. Wire the Ship Hangar to display "🔒 $X.XX" on locked ships and trigger the IAP sheet on tap
 4. Wire RESTORE PURCHASES button (already in UI, currently shows a placeholder alert in `app/index.tsx`)
 
-### AdMob (`expo-ads-admob`)
-**Not installed.** This package was **removed from Expo SDK 46+**. Current solution: `react-native-google-mobile-ads`. Setup requires:
-1. AdMob account + app registered → real `iosAppId` (looks like `ca-app-pub-XXXXX~XXXXX`)
-2. Adding the package as a config plugin in `app.json`
-3. A custom development build (no longer works in Expo Go)
-4. Adding ad unit IDs for banner and rewarded video
-5. Hosting `app-ads.txt` at the root of your developer domain
-6. SKAdNetwork IDs in `Info.plist` (the Google Mobile Ads SDK ships a list — copy from their docs)
+### AdMob (`react-native-google-mobile-ads`) — WIRED
+- Package installed; registered as a config plugin in `app.json`.
+- iOS App ID: `ca-app-pub-5934262465616821~1184092914` (from your AdMob console).
+- iOS Rewarded ad unit: `ca-app-pub-5934262465616821/2998677978`.
+- Android App ID + rewarded unit currently use Google's official **test IDs** — replace before Android release.
+- `MobileAds.initialize()` runs on app boot; `RewardedAd` is created on demand inside the WatchAd flow with a 30s load timeout, EARNED_REWARD bookkeeping, CLOSED/ERROR handlers, and full event-listener cleanup.
+- Falls back to a simulated grant in Expo Go / web preview where the native module isn't available.
+- Ad delivery is throttled by the existing 3/hour + 30s cooldown (history persisted via `expo-secure-store`).
 
-Until ads are wired, the `NSUserTrackingUsageDescription` string is harmless.
+Still required outside code:
+1. Custom development build (Expo Go can't load the native AdMob SDK).
+2. Host `app-ads.txt` at the root of your developer domain.
+3. SKAdNetwork IDs in `Info.plist` (Google ships a list — copy from their docs).
+4. Create a real Android rewarded ad unit and replace the test ID.
 
 ### Online Battle moderation
 The current online battle uses **anonymous 4-character room codes** with no usernames or chat. There is nothing for users to report, block, or filter — Apple's "User Generated Content" guideline (1.2) does not apply.

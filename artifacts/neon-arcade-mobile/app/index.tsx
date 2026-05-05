@@ -21,6 +21,7 @@ const SS_AD_HISTORY = "neon_ad_history_v1";
 
 let SecureStore: typeof import("expo-secure-store") | null = null;
 let InAppPurchases: typeof import("expo-in-app-purchases") | null = null;
+let GoogleAds: typeof import("react-native-google-mobile-ads") | null = null;
 try {
   SecureStore = require("expo-secure-store");
 } catch {
@@ -30,6 +31,20 @@ try {
   InAppPurchases = require("expo-in-app-purchases");
 } catch {
   /* not available */
+}
+try {
+  GoogleAds = require("react-native-google-mobile-ads");
+} catch {
+  /* not available in Expo Go / web — falls back to simulated rewarded video. */
+}
+
+// AdMob ad unit IDs. iOS rewarded comes from the user's AdMob console; Android uses
+// Google's official test ID until a real Android unit is created.
+const REWARDED_AD_UNIT_IOS = "ca-app-pub-5934262465616821/2998677978";
+const REWARDED_AD_UNIT_ANDROID = "ca-app-pub-3940256099942544/5224354917"; // test ID
+function rewardedUnitId(): string {
+  if (Platform.OS === "ios") return REWARDED_AD_UNIT_IOS;
+  return REWARDED_AD_UNIT_ANDROID;
 }
 
 function getWsUrl(): string {
@@ -174,22 +189,74 @@ function makeMessageHandler(state: StoreStateInternal, inject: (code: string) =>
         );
         return;
       }
-      // Simulated rewarded video — replace with real RewardedAd flow when AdMob is wired up.
       const grant = () => {
         state.adHistory.push(Date.now());
         ssSet(SS_AD_HISTORY, JSON.stringify(state.adHistory));
         inject(`window.__adResult&&window.__adResult(${JSON.stringify({ ok: true })})`);
       };
-      const cancel = () =>
-        inject(`window.__adResult&&window.__adResult(${JSON.stringify({ ok: false, msg: "AD CANCELLED" })})`);
+      const cancel = (reasonMsg = "AD CANCELLED") =>
+        inject(`window.__adResult&&window.__adResult(${JSON.stringify({ ok: false, msg: reasonMsg })})`);
+
+      // Real Google Mobile Ads rewarded flow when the native module is available.
+      if (GoogleAds && Platform.OS !== "web") {
+        try {
+          const { RewardedAd, RewardedAdEventType, AdEventType } = GoogleAds;
+          const rewarded = RewardedAd.createForAdRequest(rewardedUnitId(), {
+            requestNonPersonalizedAdsOnly: true,
+          });
+          let rewarded_earned = false;
+          let settled = false;
+          const cleanup: Array<() => void> = [];
+          const finish = (ok: boolean, info?: string) => {
+            if (settled) return;
+            settled = true;
+            cleanup.forEach((u) => {
+              try {
+                u();
+              } catch {}
+            });
+            if (ok) grant();
+            else cancel(info ?? "AD UNAVAILABLE");
+          };
+          cleanup.push(
+            rewarded.addAdEventListener(RewardedAdEventType.LOADED, () => {
+              try {
+                rewarded.show();
+              } catch {
+                finish(false, "AD SHOW FAILED");
+              }
+            }),
+          );
+          cleanup.push(
+            rewarded.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
+              rewarded_earned = true;
+            }),
+          );
+          cleanup.push(
+            rewarded.addAdEventListener(AdEventType.CLOSED, () => finish(rewarded_earned, "AD CLOSED")),
+          );
+          cleanup.push(
+            rewarded.addAdEventListener(AdEventType.ERROR, () => finish(false, "AD ERROR")),
+          );
+          // Hard timeout in case the ad never loads.
+          const tid = setTimeout(() => finish(false, "AD TIMEOUT"), 30_000);
+          cleanup.push(() => clearTimeout(tid));
+          rewarded.load();
+          return;
+        } catch {
+          // Fall through to simulation if the SDK errored unexpectedly.
+        }
+      }
+
+      // Dev / Expo Go / web preview fallback: simulated rewarded video.
       Alert.alert(
-        "Watch Ad",
-        `Rewarded video ads will be enabled in production. Grant 25 test credits now?\n\n(Limit: ${AD_HOURLY_LIMIT}/hour, ${AD_COOLDOWN_MS / 1000}s cooldown)`,
+        "Watch Ad (Preview)",
+        `Real rewarded video requires a native build with the AdMob SDK. Grant 25 test credits now?\n\n(Limit: ${AD_HOURLY_LIMIT}/hour, ${AD_COOLDOWN_MS / 1000}s cooldown)`,
         [
-          { text: "Cancel", style: "cancel", onPress: cancel },
+          { text: "Cancel", style: "cancel", onPress: () => cancel() },
           { text: "Grant", onPress: grant },
         ],
-        { cancelable: false, onDismiss: cancel },
+        { cancelable: false, onDismiss: () => cancel() },
       );
       return;
     }
@@ -383,6 +450,14 @@ function WebGame() {
         if (stateRef.current.adsDisabled) inject(`window.__noAdsInit&&window.__noAdsInit(true)`);
       };
       setTimeout(pushInitial, 600);
+      // Initialize AdMob once. Safe to call repeatedly; resolves immediately on subsequent calls.
+      if (GoogleAds && Platform.OS !== "web") {
+        try {
+          await GoogleAds.default().initialize();
+        } catch {
+          /* SDK init failed — rewarded flow will still try and may fall back. */
+        }
+      }
       await connectIap(stateRef.current, inject);
     })();
     return () => {
