@@ -31,6 +31,9 @@ function App() {
         <div id="arenaLevel" className="arena-level">LVL 1</div>
       </div>
 
+      <div id="joyP1" className="joystick joy-p1 hidden"><div className="joy-knob"></div></div>
+      <div id="joyP2" className="joystick joy-p2 hidden"><div className="joy-knob"></div></div>
+
       <div id="autoBar">
         <input type="checkbox" id="autofire" />
         <label htmlFor="autofire">AUTO-FIRE</label>
@@ -76,6 +79,7 @@ function App() {
         <div className="battle-hint">
           <p>SOLO: ARROWS/WASD + SPACE • DRAG TO MOVE</p>
           <p>BATTLE — P1: WASD+SPACE &nbsp;|&nbsp; P2: ARROWS+ENTER</p>
+          <p>MOBILE BATTLE: LEFT JOYSTICK = P1 &nbsp;|&nbsp; RIGHT JOYSTICK = P2</p>
           <p>EARN 1 CREDIT PER 10 POINTS — UNLOCK SHIPS!</p>
         </div>
         <label className="auto-label">

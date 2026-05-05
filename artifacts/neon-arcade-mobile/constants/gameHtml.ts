@@ -71,6 +71,11 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 .online-row .nbtn{flex:1;padding:10px 8px;font-size:9px;}
 .code-display{font-size:24px;color:#00ff88;text-shadow:0 0 12px #00ff88;letter-spacing:8px;text-align:center;padding:10px;}
 .nbtn-o{border-color:#00ff88;box-shadow:0 0 16px #00ff88,inset 0 0 16px rgba(0,255,136,.12);text-shadow:0 0 8px #00ff88;color:#00ff88;}
+.joystick{position:absolute;bottom:calc(28px + var(--sab));width:128px;height:128px;border-radius:50%;border:3px solid currentColor;background:rgba(0,0,0,.22);pointer-events:none;z-index:7;opacity:.55;display:flex;align-items:center;justify-content:center;}
+.joystick.hidden{display:none!important;}
+.joy-p1{left:calc(18px + var(--sal));color:var(--cyan);box-shadow:0 0 18px var(--cyan),inset 0 0 18px rgba(0,255,255,.18);}
+.joy-p2{right:calc(18px + var(--sar));color:var(--magenta);box-shadow:0 0 18px var(--magenta),inset 0 0 18px rgba(255,0,255,.18);}
+.joy-knob{position:absolute;left:50%;top:50%;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle,currentColor 0%,rgba(0,0,0,.4) 70%,transparent 100%);transform:translate(-50%,-50%);opacity:.85;will-change:transform;}
 </style>
 </head>
 <body>
@@ -89,6 +94,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <div class="bp bp2"><div class="bp-role" id="bp2Role">DRAG TOP &#9654; P2</div><div id="p2Score">000000</div><div id="p2Lives">&#9829;&#9829;&#9829;&#9829;&#9829;</div></div>
   <div id="arenaLevel">LVL 1</div>
 </div>
+<div id="joyP1" class="joystick joy-p1 hidden"><div class="joy-knob"></div></div>
+<div id="joyP2" class="joystick joy-p2 hidden"><div class="joy-knob"></div></div>
 <div id="autoBar"><input type="checkbox" id="autofire"><label for="autofire">AUTO-FIRE</label></div>
 <div id="powerBar"><div id="powerFill"></div><div id="powerText"></div></div>
 <div id="pauseBtn">&#9208;</div>
@@ -106,7 +113,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   </div>
   <div class="bhint">
     <p>SOLO: DRAG TO MOVE &middot; TAP TO FIRE</p>
-    <p>BATTLE: P1 DRAG BOTTOM HALF &middot; P2 DRAG TOP HALF</p>
+    <p>BATTLE: LEFT JOYSTICK = P1 &middot; RIGHT JOYSTICK = P2</p>
     <p>EARN 1 CREDIT PER 10 PTS - UNLOCK SHIPS!</p>
   </div>
   <label class="auto-lbl"><input type="checkbox" id="autoStart"> Auto-Fire (Solo)</label>
@@ -407,6 +414,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
   var $=function(id){return document.getElementById(id);};
   var soloHUD=$('soloHUD'), battleHUD=$('battleHUD');
+  var joyP1El=$('joyP1'), joyP2El=$('joyP2');
+  var joyP1Knob=joyP1El?joyP1El.querySelector('.joy-knob'):null;
+  var joyP2Knob=joyP2El?joyP2El.querySelector('.joy-knob'):null;
   var scoreEl=$('score'), livesEl=$('lives'), levelEl=$('level');
   var p1ScoreEl=$('p1Score'), p1LivesEl=$('p1Lives'), p2ScoreEl=$('p2Score'), p2LivesEl=$('p2Lives');
   var arenaLevelEl=$('arenaLevel'), powerBar=$('powerBar'), powerFill=$('powerFill'), powerText=$('powerText');
@@ -434,7 +444,26 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var level=1, kills=0;
   var p1=null, p2=null, bullets=[], enemies=[], particles=[], powerups=[], stars=[];
   var keys={}, autoFire=false, shake=0, enemyTimer=0, gridOffset=0;
-  var touchP1={active:false,x:0}, touchP2={active:false,x:0};
+  var touchP1={active:false,x:0,dx:0,dy:0,joy:false,id:-1}, touchP2={active:false,x:0,dx:0,dy:0,joy:false,id:-1};
+  function showJoysticks(on){
+    if(!joyP1El||!joyP2El) return;
+    joyP1El.classList.toggle('hidden',!on);
+    joyP2El.classList.toggle('hidden',!on);
+    if(!on){ joyReset(touchP1,joyP1Knob); joyReset(touchP2,joyP2Knob); }
+  }
+  function joyUpdate(joyEl,knob,touch,cx,cy){
+    if(!joyEl||!knob) return;
+    var r=joyEl.getBoundingClientRect();
+    var bx=r.left+r.width/2, by=r.top+r.height/2, R=r.width/2;
+    var dx=cx-bx, dy=cy-by, d=Math.sqrt(dx*dx+dy*dy);
+    if(d>R){ dx=dx/d*R; dy=dy/d*R; }
+    touch.dx=dx/R; touch.dy=dy/R;
+    knob.style.transform='translate(calc(-50% + '+(dx*0.7)+'px), calc(-50% + '+(dy*0.7)+'px))';
+  }
+  function joyReset(touch,knob){
+    touch.active=false; touch.joy=false; touch.dx=0; touch.dy=0; touch.id=-1;
+    if(knob) knob.style.transform='translate(-50%,-50%)';
+  }
   var audioCtx=null;
 
   function saveProgress(){
@@ -604,7 +633,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     _continueUsed=false;
     var aH=$('autofire'), aS=$('autoStart');
     if(aH) aH.checked=autoFire; if(aS) aS.checked=autoFire;
-    showHUD('solo'); updateSoloHUD();
+    showHUD('solo'); updateSoloHUD(); showJoysticks(false);
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
   }
   function startBattle(){
@@ -619,9 +648,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     var aH2=$('autofire'), aS2=$('autoStart');
     if(aH2) aH2.checked=autoFire; if(aS2) aS2.checked=autoFire;
     var r1=$('bp1Role'), r2=$('bp2Role');
-    if(r1) r1.textContent='P1 \u25C0 DRAG BOTTOM';
-    if(r2) r2.textContent='DRAG TOP \u25B6 P2';
-    showHUD('battle'); updateBattleHUD();
+    if(r1) r1.textContent='P1 \u25C0 LEFT JOY';
+    if(r2) r2.textContent='RIGHT JOY \u25B6 P2';
+    showHUD('battle'); updateBattleHUD(); showJoysticks(!onlineRole);
     state='playing'; startOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
   }
   function togglePause(){
@@ -637,7 +666,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       saveProgress(); hiStart.textContent=String(highScore);
     }
     state='start'; gameoverOv.classList.add('hidden'); pausedOv.classList.add('hidden');
-    startOv.classList.remove('hidden'); soloHUD.style.display=''; battleHUD.style.display='none'; if(autoBarEl) autoBarEl.style.display='none'; powerBar.style.display='none'; updateCreditsUI();
+    startOv.classList.remove('hidden'); soloHUD.style.display=''; battleHUD.style.display='none'; if(autoBarEl) autoBarEl.style.display='none'; powerBar.style.display='none'; showJoysticks(false); updateCreditsUI();
     teardownWS();
   }
   function endGame(winner){
@@ -742,7 +771,11 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   }
   function applyPowerup(p,type){ if(type==='rapid') p.rapid=8; else if(type==='triple') p.triple=8; else p.shield=8; }
   function movePlayer(p,left,right,touch,dt){
-    if(touch.active){ p.targetX=Math.max(0,Math.min(W-p.w,touch.x-p.w/2)); p.x+=(p.targetX-p.x)*.32; }
+    if(touch.joy && touch.active){
+      p.x+=touch.dx*p.speed*dt; p.y+=touch.dy*p.speed*dt*0.7;
+      p.x=Math.max(4,Math.min(W-p.w-4,p.x));
+      p.y=Math.max(H*0.42,Math.min(H-p.h-4,p.y));
+    } else if(touch.active){ p.targetX=Math.max(0,Math.min(W-p.w,touch.x-p.w/2)); p.x+=(p.targetX-p.x)*.32; }
     else { p.x+=((left?-1:0)+(right?1:0))*p.speed*dt; p.x=Math.max(4,Math.min(W-p.w-4,p.x)); }
     p.cd-=dt; p.rapid=Math.max(0,p.rapid-dt); p.triple=Math.max(0,p.triple-dt); p.shield=Math.max(0,p.shield-dt); p.inv=Math.max(0,p.inv-dt);
   }
@@ -832,7 +865,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     gridOffset=(gridOffset+dt*20)%40;
     updatePowerBar(p1);
     var p1Alive=p1.lives>0, p2Alive=p2.lives>0;
-    if(p1Alive) movePlayer(p1,keys['KeyA'],keys['KeyD'],touchP1,dt);
+    if(p1Alive){ movePlayer(p1,keys['KeyA'],keys['KeyD'],touchP1,dt); if(touchP1.active&&touchP1.joy) p1.justShot=true; }
     if(onlineRole==='host'){
       if(p2Alive){
         var fauxTouch={active:true,x:netRemoteInput.x*W};
@@ -842,6 +875,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     } else {
       if(p2Alive){
         movePlayer(p2,keys['ArrowLeft'],keys['ArrowRight'],touchP2,dt);
+        if(touchP2.active&&touchP2.joy) p2.justShot=true;
         if((keys['Enter']||keys['ShiftRight']||keys['ShiftLeft']||autoFire||p2.justShot)&&p2.cd<=0){ shootPlayer(p2,'p2'); p2.justShot=false; }
       }
     }
@@ -1089,9 +1123,22 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     e.preventDefault(); initAudio();
     if(state==='start'||state==='gameover') return;
     if(state==='paused'){ togglePause(); return; }
+    var midX=window.innerWidth/2;
     for(var i=0;i<e.changedTouches.length;i++){
       var t=e.changedTouches[i], p=cPos(t);
-      if(gameMode==='battle'){
+      if(gameMode==='battle' && !onlineRole){
+        if(t.clientX<midX){
+          if(touchP1.active && touchP1.id!==-1) continue; // joystick already held by another finger
+          touchP1.active=true; touchP1.joy=true; touchP1.id=t.identifier;
+          joyUpdate(joyP1El,joyP1Knob,touchP1,t.clientX,t.clientY);
+          if(p1) p1.justShot=true;
+        } else {
+          if(touchP2.active && touchP2.id!==-1) continue;
+          touchP2.active=true; touchP2.joy=true; touchP2.id=t.identifier;
+          joyUpdate(joyP2El,joyP2Knob,touchP2,t.clientX,t.clientY);
+          if(p2) p2.justShot=true;
+        }
+      } else if(gameMode==='battle'){
         if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x;p1.justShot=true; }
         else{ touchP2.active=true;touchP2.x=p.x;p2.justShot=true; }
       } else { touchP1.active=true;touchP1.x=p.x; p1.justShot=true; }
@@ -1101,11 +1148,24 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     e.preventDefault();
     for(var i=0;i<e.changedTouches.length;i++){
       var t=e.changedTouches[i],p=cPos(t);
-      if(gameMode==='battle'){ if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x; } else{ touchP2.active=true;touchP2.x=p.x; } }
-      else{ touchP1.x=p.x; }
+      if(gameMode==='battle' && !onlineRole){
+        if(t.identifier===touchP1.id) joyUpdate(joyP1El,joyP1Knob,touchP1,t.clientX,t.clientY);
+        else if(t.identifier===touchP2.id) joyUpdate(joyP2El,joyP2Knob,touchP2,t.clientX,t.clientY);
+      } else if(gameMode==='battle'){
+        if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x; } else{ touchP2.active=true;touchP2.x=p.x; }
+      } else{ touchP1.x=p.x; }
     }
   },{passive:false});
-  canvas.addEventListener('touchend',function(e){ e.preventDefault(); if(e.touches.length===0){touchP1.active=false;touchP2.active=false;} },{passive:false});
+  canvas.addEventListener('touchend',function(e){
+    e.preventDefault();
+    if(gameMode==='battle' && !onlineRole){
+      for(var i=0;i<e.changedTouches.length;i++){
+        var t=e.changedTouches[i];
+        if(t.identifier===touchP1.id) joyReset(touchP1,joyP1Knob);
+        else if(t.identifier===touchP2.id) joyReset(touchP2,joyP2Knob);
+      }
+    } else if(e.touches.length===0){touchP1.active=false;touchP2.active=false;}
+  },{passive:false});
   canvas.addEventListener('mousedown',function(e){ initAudio(); if(state==='playing'&&gameMode==='solo'&&p1) p1.justShot=true; });
   document.addEventListener('touchmove',function(e){ if(e.target===canvas) e.preventDefault(); },{passive:false});
 

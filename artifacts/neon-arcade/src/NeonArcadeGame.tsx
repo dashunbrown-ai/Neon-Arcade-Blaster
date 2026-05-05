@@ -285,6 +285,10 @@ export default function NeonArcadeGame() {
     const $ = (id: string) => document.getElementById(id)!;
     const soloHUD = $("soloHUD");
     const battleHUD = $("battleHUD");
+    const joyP1El = document.getElementById("joyP1");
+    const joyP2El = document.getElementById("joyP2");
+    const joyP1Knob = joyP1El ? (joyP1El.querySelector(".joy-knob") as HTMLElement | null) : null;
+    const joyP2Knob = joyP2El ? (joyP2El.querySelector(".joy-knob") as HTMLElement | null) : null;
     const scoreEl = $("score");
     const livesEl = $("lives");
     const levelEl = $("level");
@@ -341,8 +345,28 @@ export default function NeonArcadeGame() {
     const keys: Record<string, boolean> = {};
     let autoFire = false;
     let shake = 0, enemyTimer = 0, gridOffset = 0;
-    let touchP1 = { active: false, x: 0 };
-    let touchP2 = { active: false, x: 0 };
+    let touchP1 = { active: false, x: 0, dx: 0, dy: 0, joy: false, id: -1 };
+    let touchP2 = { active: false, x: 0, dx: 0, dy: 0, joy: false, id: -1 };
+    function showJoysticks(on: boolean) {
+      if (!joyP1El || !joyP2El) return;
+      joyP1El.classList.toggle("hidden", !on);
+      joyP2El.classList.toggle("hidden", !on);
+      if (!on) { joyReset(touchP1, joyP1Knob); joyReset(touchP2, joyP2Knob); }
+    }
+    function joyUpdate(joyEl: HTMLElement | null, knob: HTMLElement | null, touch: typeof touchP1, cx: number, cy: number) {
+      if (!joyEl || !knob) return;
+      const r = joyEl.getBoundingClientRect();
+      const bx = r.left + r.width / 2, by = r.top + r.height / 2, R = r.width / 2;
+      let dx = cx - bx, dy = cy - by;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > R) { dx = dx / d * R; dy = dy / d * R; }
+      touch.dx = dx / R; touch.dy = dy / R;
+      knob.style.transform = `translate(calc(-50% + ${dx * 0.7}px), calc(-50% + ${dy * 0.7}px))`;
+    }
+    function joyReset(touch: typeof touchP1, knob: HTMLElement | null) {
+      touch.active = false; touch.joy = false; touch.dx = 0; touch.dy = 0; touch.id = -1;
+      if (knob) knob.style.transform = "translate(-50%,-50%)";
+    }
     let audioCtx: AudioContext | null = null;
 
     function saveProgress() {
@@ -651,7 +675,7 @@ export default function NeonArcadeGame() {
       const aStart = document.getElementById("autoStart") as HTMLInputElement | null;
       if (aHud) aHud.checked = autoFire;
       if (aStart) aStart.checked = autoFire;
-      showHUD("solo"); updateSoloHUD();
+      showHUD("solo"); updateSoloHUD(); showJoysticks(false);
       state = "playing";
       startOverlay.classList.add("hidden");
       gameoverOverlay.classList.add("hidden");
@@ -674,8 +698,9 @@ export default function NeonArcadeGame() {
       showHUD("battle"); updateBattleHUD();
       const bp1 = document.querySelector(".battle-p1 .bp-role") as HTMLElement | null;
       const bp2 = document.querySelector(".battle-p2 .bp-role") as HTMLElement | null;
-      if (bp1) bp1.textContent = "P1 \u25C0 WASD";
-      if (bp2) bp2.textContent = "ARROWS \u25B6 P2";
+      if (bp1) bp1.textContent = "P1 \u25C0 WASD / LEFT JOY";
+      if (bp2) bp2.textContent = "RIGHT JOY / ARROWS \u25B6 P2";
+      showJoysticks(onlineRole === "none");
       state = "playing";
       startOverlay.classList.add("hidden");
       gameoverOverlay.classList.add("hidden");
@@ -942,6 +967,7 @@ export default function NeonArcadeGame() {
       battleHUD.style.display = "none";
       autoBar.style.display = "none";
       powerBar.style.display = "none";
+      showJoysticks(false);
       teardownWS();
       updateCreditsUI();
     }
@@ -1055,8 +1081,13 @@ export default function NeonArcadeGame() {
       if (type === "rapid") p.rapid = 8; else if (type === "triple") p.triple = 8; else p.shield = 8;
     }
 
-    function movePlayer(p: Player, left: boolean, right: boolean, touch: { active: boolean; x: number }, dt: number) {
-      if (touch.active) {
+    function movePlayer(p: Player, left: boolean, right: boolean, touch: { active: boolean; x: number; dx?: number; dy?: number; joy?: boolean }, dt: number) {
+      if (touch.joy && touch.active) {
+        p.x += (touch.dx || 0) * p.speed * dt;
+        p.y += (touch.dy || 0) * p.speed * dt * 0.7;
+        p.x = Math.max(4, Math.min(W - p.w - 4, p.x));
+        p.y = Math.max(H * 0.42, Math.min(H - p.h - 4, p.y));
+      } else if (touch.active) {
         p.targetX = Math.max(0, Math.min(W - p.w, touch.x - p.w / 2));
         p.x += (p.targetX - p.x) * 0.32;
       } else {
@@ -1211,7 +1242,7 @@ export default function NeonArcadeGame() {
       updatePowerBar(p1);
       const p1Alive = p1.lives > 0, p2Alive = p2.lives > 0;
 
-      if (p1Alive) movePlayer(p1, keys["KeyA"], keys["KeyD"], touchP1, dt);
+      if (p1Alive) { movePlayer(p1, keys["KeyA"], keys["KeyD"], touchP1, dt); if (touchP1.active && touchP1.joy) p1.justShot = true; }
       if (onlineRole === "host") {
         if (p2Alive) {
           const tx = netRemoteInput.x * W - p2.w / 2;
@@ -1224,7 +1255,7 @@ export default function NeonArcadeGame() {
           p2.inv = Math.max(0, p2.inv - dt);
         }
       } else {
-        if (p2Alive) movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], touchP2, dt);
+        if (p2Alive) { movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], touchP2, dt); if (touchP2.active && touchP2.joy) p2.justShot = true; }
       }
 
       // In online mode auto-fire is forced ON for both players (advertised in UI).
@@ -1599,20 +1630,28 @@ export default function NeonArcadeGame() {
       if (state === "start") return;
       if (state === "paused") { togglePause(); return; }
       if (state === "gameover") return;
+      const midX = window.innerWidth / 2;
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i], p = cPos(t);
-        // Online client: any touch on the canvas controls our P2 via the relay.
-        // iOS Safari suppresses pointer/mouse events once touchstart preventDefaults,
-        // so we MUST update netLocalInput directly here.
         if (onlineRole === "client" && gameMode === "battle") {
           netLocalInput.x = Math.max(0, Math.min(1, p.x / W));
           netLocalInput.shoot = true;
           continue;
         }
-        if (gameMode === "battle") {
+        if (gameMode === "battle" && onlineRole === "none") {
+          if (t.clientX < midX) {
+            if (touchP1.active && touchP1.id !== -1) continue;
+            touchP1.active = true; touchP1.joy = true; touchP1.id = t.identifier;
+            joyUpdate(joyP1El, joyP1Knob, touchP1, t.clientX, t.clientY);
+            if (p1) p1.justShot = true;
+          } else {
+            if (touchP2.active && touchP2.id !== -1) continue;
+            touchP2.active = true; touchP2.joy = true; touchP2.id = t.identifier;
+            joyUpdate(joyP2El, joyP2Knob, touchP2, t.clientX, t.clientY);
+            if (p2) p2.justShot = true;
+          }
+        } else if (gameMode === "battle") {
           if (onlineRole === "host") {
-            // Host only controls P1 (bottom). Ignore top-half taps so they
-            // don't waste a "justShot" on the remote-controlled P2.
             touchP1.active = true; touchP1.x = p.x; p1!.justShot = true;
           } else if (p.y > H * 0.52) {
             touchP1.active = true; touchP1.x = p.x; p1!.justShot = true;
@@ -1633,7 +1672,10 @@ export default function NeonArcadeGame() {
           netLocalInput.x = Math.max(0, Math.min(1, p.x / W));
           continue;
         }
-        if (gameMode === "battle") {
+        if (gameMode === "battle" && onlineRole === "none") {
+          if (t.identifier === touchP1.id) joyUpdate(joyP1El, joyP1Knob, touchP1, t.clientX, t.clientY);
+          else if (t.identifier === touchP2.id) joyUpdate(joyP2El, joyP2Knob, touchP2, t.clientX, t.clientY);
+        } else if (gameMode === "battle") {
           if (onlineRole === "host") {
             touchP1.active = true; touchP1.x = p.x;
           } else if (p.y > H * 0.52) {
@@ -1646,7 +1688,13 @@ export default function NeonArcadeGame() {
     }
     function onTouchEnd(e: TouchEvent) {
       e.preventDefault();
-      if (e.touches.length === 0) { touchP1.active = false; touchP2.active = false; }
+      if (gameMode === "battle" && onlineRole === "none") {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === touchP1.id) joyReset(touchP1, joyP1Knob);
+          else if (t.identifier === touchP2.id) joyReset(touchP2, joyP2Knob);
+        }
+      } else if (e.touches.length === 0) { touchP1.active = false; touchP2.active = false; }
     }
     function onMouseDown(e: MouseEvent) {
       initAudio();

@@ -452,3 +452,9 @@ html, body, #root {
 .ship-card .ship-stats { font-size: 6px !important; }
 .ship-card .ship-cost { font-size: 8px !important; margin: 2px 0 !important; }
 .ship-card .ship-btn { padding: 5px 8px !important; font-size: 7px !important; }
+
+.joystick { position: absolute; bottom: 28px; width: 128px; height: 128px; border-radius: 50%; border: 3px solid currentColor; background: rgba(0,0,0,0.22); pointer-events: none; z-index: 7; opacity: 0.55; display: flex; align-items: center; justify-content: center; }
+.joystick.hidden { display: none !important; }
+.joy-p1 { left: 18px; color: #00ffff; box-shadow: 0 0 18px #00ffff, inset 0 0 18px rgba(0,255,255,0.18); }
+.joy-p2 { right: 18px; color: #ff00ff; box-shadow: 0 0 18px #ff00ff, inset 0 0 18px rgba(255,0,255,0.18); }
+.joy-knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle, currentColor 0%, rgba(0,0,0,0.4) 70%, transparent 100%); transform: translate(-50%,-50%); opacity: 0.85; will-change: transform; }
