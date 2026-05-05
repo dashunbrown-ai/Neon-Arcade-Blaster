@@ -456,7 +456,7 @@ function WebGame() {
     <View style={styles.container}>
       <WebView
         ref={wvRef}
-        source={{ html: buildHtml() }}
+        source={{ html: buildHtml(), baseUrl: "https://neon-arcade.local/" }}
         style={styles.webview}
         scrollEnabled={false}
         bounces={false}
