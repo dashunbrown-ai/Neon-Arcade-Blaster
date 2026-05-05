@@ -102,6 +102,10 @@ export function attachWS(server: HttpServer): void {
         if (!myRoom) return;
         const peer = myRole === "host" ? myRoom.client : myRoom.host;
         send(peer, msg);
+      } else if (msg.t === "rematch") {
+        if (!myRoom) return;
+        const peer = myRole === "host" ? myRoom.client : myRoom.host;
+        send(peer, msg);
       } else if (msg.t === "ping") {
         send(ws, { t: "pong", x: msg["x"] });
       }

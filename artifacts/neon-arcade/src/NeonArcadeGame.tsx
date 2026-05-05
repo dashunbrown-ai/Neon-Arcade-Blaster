@@ -568,6 +568,11 @@ export default function NeonArcadeGame() {
           const w = (m as Record<string, unknown>)["w"];
           endGame(w === "p1" || w === "p2" || w === "draw" ? w : undefined);
         }
+      } else if (m.t === "rematch") {
+        if (onlineRole !== "none") {
+          setOnlineStatus("Rematch! Starting...");
+          startOnlineBattle();
+        }
       }
     }
     function onWSClose() {
@@ -1213,13 +1218,19 @@ export default function NeonArcadeGame() {
     hangarBackBtn?.addEventListener("click", closeHangar);
     restartBtn?.addEventListener("click", () => {
       if (onlineRole !== "none") {
-        // Tear down the online session and bounce back to the online menu so
-        // players can host/join a fresh room instead of falling into local 2P.
-        teardownWS();
-        gameoverOverlay.classList.add("hidden");
-        startOverlay.classList.remove("hidden");
-        document.getElementById("onlineOv")?.classList.remove("hidden");
-        setOnlineStatus("");
+        // Re-use the same room: tell the peer to restart and start locally too.
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          try { ws.send(JSON.stringify({ t: "rematch" })); } catch {}
+          startOnlineBattle();
+        } else {
+          // Connection dropped — fall back to the online menu so the player
+          // can host/join again instead of getting stuck on the gameover screen.
+          teardownWS();
+          gameoverOverlay.classList.add("hidden");
+          startOverlay.classList.remove("hidden");
+          document.getElementById("onlineOv")?.classList.remove("hidden");
+          setOnlineStatus("Disconnected");
+        }
         return;
       }
       gameMode === "solo" ? startSolo() : startBattle();

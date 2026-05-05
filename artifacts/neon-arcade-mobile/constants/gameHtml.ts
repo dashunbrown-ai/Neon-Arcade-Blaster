@@ -691,7 +691,15 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   $('hangarBtn').addEventListener('click',openHangar);
   $('hangarBackBtn').addEventListener('click',closeHangar);
   $('restartBtn').addEventListener('click',function(){
-    if(onlineRole){ teardownWS(); returnToMenu(); openOnline(); return; }
+    if(onlineRole){
+      if(ws&&ws.readyState===1){
+        try{ ws.send(JSON.stringify({t:'rematch'})); }catch(e){}
+        startOnlineBattle();
+      } else {
+        teardownWS(); returnToMenu(); openOnline();
+      }
+      return;
+    }
     if(gameMode==='solo') startSolo(); else startBattle();
   });
   $('menuBtn').addEventListener('click',returnToMenu);
@@ -742,6 +750,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     else if(msg.t==='state'&&onlineRole==='client'){ applyNetState(msg); }
     else if(msg.t==='input'&&onlineRole==='host'){ if(typeof msg.x==='number') netRemoteInput.x=msg.x; netRemoteInput.shoot=!!msg.s; }
     else if(msg.t==='evt'&&msg.k==='gameover'&&onlineRole==='client'){ endGame(msg.w||null); }
+    else if(msg.t==='rematch'){ if(onlineRole){ onlineStatus.textContent='Rematch! Starting...'; startOnlineBattle(); } }
   }
   function startOnlineBattle(){
     onlineOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
