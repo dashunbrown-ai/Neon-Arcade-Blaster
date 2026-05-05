@@ -703,13 +703,13 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     // Continue is offered once per solo run; hidden in battle/online modes.
     var cBtn=$('continueBtn');
     if(cBtn){
-      if(gameMode==='solo' && !_continueUsed && !onlineRole){ cBtn.classList.remove('hidden'); cBtn.disabled=false; cBtn.style.opacity=''; cBtn.innerHTML='\u25B6 WATCH AD \u00B7 CONTINUE'; }
+      if(gameMode==='solo' && !_continueUsed && !onlineRole && !parentalLock){ cBtn.classList.remove('hidden'); cBtn.disabled=false; cBtn.style.opacity=''; cBtn.innerHTML='\u25B6 WATCH AD \u00B7 CONTINUE'; }
       else { cBtn.classList.add('hidden'); }
     }
     gameoverOv.classList.remove('hidden');
   }
   var _continueUsed=false;
-  function doContinue(){ if(parentalLock && parentalPin){ requirePin('watch an ad to continue').then(function(ok){ if(ok) _doContinueNow(); }); return; } _doContinueNow(); }
+  function doContinue(){ if(parentalLock){ showPinInfo('PARENTAL LOCK','Watch Ad is locked. Disable Parental Lock in Settings to use it.'); return; } _doContinueNow(); }
   function _doContinueNow(){
     if(_continueUsed || state!=='gameover' || !p1) return;
     var cBtn=$('continueBtn'); if(!cBtn) return;
@@ -1414,7 +1414,19 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function showStoreMsg(text,color,sticky){ if(!storeMsg) return; if(_storeMsgTimer){ clearTimeout(_storeMsgTimer); _storeMsgTimer=null; } storeMsg.style.color=color||'#00ff88'; storeMsg.style.textShadow='0 0 6px '+(color||'#00ff88'); storeMsg.textContent=text; if(!sticky){ _storeMsgTimer=setTimeout(function(){ if(storeMsg.textContent===text) storeMsg.textContent=''; _storeMsgTimer=null; },5000); } }
   function refreshStoreUI(){ if(crStore) crStore.textContent=String(credits); var ra=$('removeAdsBtn'); if(ra&&noAds){ ra.disabled=true; ra.style.opacity='.5'; ra.textContent='\u2714 ADS REMOVED'; } }
   function _openStoreNow(){ startOv.classList.add('hidden'); storeOv.classList.remove('hidden'); if(storeMsg) storeMsg.textContent=''; refreshStoreUI(); }
-  function openStore(){ if(parentalLock && parentalPin){ requirePin('open the store').then(function(ok){ if(ok) _openStoreNow(); }); return; } _openStoreNow(); }
+  function openStore(){ if(parentalLock){ showPinInfo('PARENTAL LOCK','The store is locked. Disable Parental Lock in Settings to access it.'); return; } _openStoreNow(); }
+  function refreshLockedUI(){
+    var sb=$('storeBtn');
+    if(sb){
+      if(parentalLock){ sb.innerHTML='\uD83D\uDD12 BUY CREDITS'; sb.style.opacity='.55'; sb.style.filter='grayscale(.4)'; }
+      else { sb.innerHTML='\uD83D\uDCB0 BUY CREDITS'; sb.style.opacity=''; sb.style.filter=''; }
+    }
+    var cb=$('continueBtn');
+    if(cb && state==='gameover'){
+      if(parentalLock){ cb.classList.add('hidden'); }
+      else if(gameMode==='solo' && !_continueUsed && !onlineRole){ cb.classList.remove('hidden'); }
+    }
+  }
   function closeStore(){ storeOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
   function grantCredits(n){ credits+=n; saveProgress(); updateCreditsUI(); refreshStoreUI(); playPower&&playPower(); }
   // Native bridge will call window.__creditGrant(n) / window.__purchaseResult({sku,ok,msg}) / window.__adResult({ok,msg})
@@ -1478,6 +1490,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   window.__purchaseResult=function(r){ try{ _origPurchaseResult(r); } finally { unlockStore(); } };
 
   if($('storeBtn')) $('storeBtn').addEventListener('click',openStore);
+  refreshLockedUI();
   if($('storeBackBtn')) $('storeBackBtn').addEventListener('click',function(){ if(_storePending) return; closeStore(); });
   var iapButtons=document.querySelectorAll('.storeIap'); for(var ix=0;ix<iapButtons.length;ix++){
     iapButtons[ix].addEventListener('click',function(ev){
@@ -1504,14 +1517,14 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       setupParentalPin().then(function(ok){
         if(!ok) return;
         parentalLock=true; localStorage.setItem('neonParentalLock','on');
-        refreshSettingsUI();
-        showPinInfo('PARENTAL LOCK ON','Buy Credits and Watch Ad now require your 4-digit PIN.');
+        refreshSettingsUI(); refreshLockedUI();
+        showPinInfo('PARENTAL LOCK ON','Buy Credits and Watch Ad are now blocked.');
       });
     } else {
       requirePin('turn off Parental Lock').then(function(ok){
         if(!ok) return;
         parentalLock=false; localStorage.setItem('neonParentalLock','off');
-        refreshSettingsUI();
+        refreshSettingsUI(); refreshLockedUI();
       });
     }
   });

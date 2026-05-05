@@ -999,7 +999,7 @@ export default function NeonArcadeGame() {
       // Continue is offered once per solo run; hidden in battle/online.
       const cBtn = document.getElementById("continueBtn") as HTMLButtonElement | null;
       if (cBtn) {
-        if (gameMode === "solo" && !_continueUsed && onlineRole === "none") {
+        if (gameMode === "solo" && !_continueUsed && onlineRole === "none" && !parentalLock) {
           cBtn.classList.remove("hidden");
           cBtn.disabled = false; cBtn.style.opacity = "";
           cBtn.innerHTML = "▶ WATCH AD · CONTINUE";
@@ -1013,11 +1013,18 @@ export default function NeonArcadeGame() {
     let _continueUsed = false;
     function doContinue() {
       if (_continueUsed || state !== "gameover" || !p1) return;
-      if (parentalLock && parentalPin) {
-        requirePin("watch an ad to continue").then((ok) => { if (ok) _doContinueNow(); });
+      if (parentalLock) {
+        showPinInfo("PARENTAL LOCK", "Watch Ad is locked. Disable Parental Lock in Settings to use it.");
         return;
       }
       _doContinueNow();
+    }
+    function refreshLockedUI() {
+      const cb = document.getElementById("continueBtn") as HTMLButtonElement | null;
+      if (cb && state === "gameover") {
+        if (parentalLock) cb.classList.add("hidden");
+        else if (gameMode === "solo" && !_continueUsed && onlineRole === "none") cb.classList.remove("hidden");
+      }
     }
     function _doContinueNow() {
       if (_continueUsed || state !== "gameover" || !p1) return;
@@ -1871,14 +1878,14 @@ export default function NeonArcadeGame() {
         setupParentalPin().then((ok) => {
           if (!ok) return;
           parentalLock = true; localStorage.setItem("neonParentalLock", "on");
-          refreshSettingsUI();
-          showPinInfo("PARENTAL LOCK ON", "Watch Ad now requires your 4-digit PIN.");
+          refreshSettingsUI(); refreshLockedUI();
+          showPinInfo("PARENTAL LOCK ON", "Watch Ad is now blocked.");
         });
       } else {
         requirePin("turn off Parental Lock").then((ok) => {
           if (!ok) return;
           parentalLock = false; localStorage.setItem("neonParentalLock", "off");
-          refreshSettingsUI();
+          refreshSettingsUI(); refreshLockedUI();
         });
       }
     });
