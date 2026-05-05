@@ -746,10 +746,10 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     else { p.x+=((left?-1:0)+(right?1:0))*p.speed*dt; p.x=Math.max(4,Math.min(W-p.w-4,p.x)); }
     p.cd-=dt; p.rapid=Math.max(0,p.rapid-dt); p.triple=Math.max(0,p.triple-dt); p.shield=Math.max(0,p.shield-dt); p.inv=Math.max(0,p.inv-dt);
   }
-  function hitPlayer(p,who){
+  function hitPlayer(p,who,dmg){
     if(p.inv>0) return false;
     if(p.shield>0){ p.shield=0; shake=Math.max(shake,8); explode(p.x+p.w/2,p.y+p.h/2,p.color,10); vibrate(40); return false; }
-    p.lives--; p.inv=2.0; shake=Math.max(shake,18); playExplode(); vibrate([60,30,80]); explode(p.x+p.w/2,p.y+p.h/2,who==='p1'?'#00ffff':'#ff00ff',28); return true;
+    var d=dmg||1; p.lives=Math.max(0,p.lives-d); p.inv=2.0; shake=Math.max(shake,18+d*4); playExplode(); vibrate([60,30,80]); explode(p.x+p.w/2,p.y+p.h/2,who==='p1'?'#00ffff':'#ff00ff',28+d*8); return true;
   }
   function pickActive(p){
     if(!p) return null;
@@ -795,10 +795,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     for(var i=enemies.length-1;i>=0;i--){
       var e=enemies[i];
       if(e.type==='boss'){
+        // Boss falls straight down with a gentle sideways sway — no player tracking.
         e.y+=e.vy*dt;
-        // chase player horizontally with sway + clamp inside walls
-        var tx=(p1.x+p1.w/2)-(e.x+e.w/2);
-        e.x+=Math.sign(tx)*Math.min(Math.abs(tx),60+e.tier*15)*dt + Math.sin(Date.now()*.001+e.phase)*e.wob*dt;
+        e.x+=Math.sin(Date.now()*.001+e.phase)*e.wob*dt;
         if(e.x<10) e.x=10; if(e.x+e.w>W-10) e.x=W-e.w-10;
         e.rot+=e.rs*dt;
       } else {
@@ -806,7 +805,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       }
       if(e.y>H+80){ enemies.splice(i,1); continue; }
       if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.45,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.4)){
-        hitPlayer(p1,'p1'); if(e.type!=='boss') enemies.splice(i,1); updateSoloHUD(); if(p1.lives<=0){ endGame(); return; } continue;
+        hitPlayer(p1,'p1',e.type==='boss'?2:1); if(e.type!=='boss') enemies.splice(i,1); updateSoloHUD(); if(p1.lives<=0){ endGame(); return; } continue;
       }
       var dead=false;
       for(var j=bullets.length-1;j>=0;j--){
@@ -884,8 +883,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
         }
       }
       if(dead) continue;
-      if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.42,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.4)){ hitPlayer(p1,'p1');enemies.splice(i,1);updateBattleHUD();continue; }
-      if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.42,p2.x+p2.w/2,p2.y+p2.h/2,p2.w*.4)){ hitPlayer(p2,'p2');enemies.splice(i,1);updateBattleHUD();continue; }
+      if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.42,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.4)){ hitPlayer(p1,'p1',e.type==='boss'?2:1); if(e.type!=='boss') enemies.splice(i,1); updateBattleHUD();continue; }
+      if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.42,p2.x+p2.w/2,p2.y+p2.h/2,p2.w*.4)){ hitPlayer(p2,'p2',e.type==='boss'?2:1); if(e.type!=='boss') enemies.splice(i,1); updateBattleHUD();continue; }
     }
     for(var i=powerups.length-1;i>=0;i--){
       var pu=powerups[i]; pu.x+=pu.vx*dt;pu.y+=pu.vy*dt;pu.t+=dt;

@@ -1070,12 +1070,13 @@ export default function NeonArcadeGame() {
       p.inv = Math.max(0, p.inv - dt);
     }
 
-    function hitPlayer(p: Player, who: "p1" | "p2"): boolean {
+    function hitPlayer(p: Player, who: "p1" | "p2", dmg: number = 1): boolean {
       if (p.inv > 0) return false;
       if (p.shield > 0) { p.shield = 0; shake = Math.max(shake, 8); explode(p.x + p.w / 2, p.y + p.h / 2, p.color, 10); vibrate(40); return false; }
-      p.lives--; p.inv = 2.0; shake = Math.max(shake, 18);
+      p.lives = Math.max(0, p.lives - dmg);
+      p.inv = 2.0; shake = Math.max(shake, 18 + dmg * 4);
       playExplode(); vibrate([60, 30, 80]);
-      explode(p.x + p.w / 2, p.y + p.h / 2, who === "p1" ? "#00ffff" : "#ff00ff", 28);
+      explode(p.x + p.w / 2, p.y + p.h / 2, who === "p1" ? "#00ffff" : "#ff00ff", 28 + dmg * 8);
       return true;
     }
 
@@ -1147,11 +1148,9 @@ export default function NeonArcadeGame() {
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
         if (e.type === "boss") {
+          // Boss falls straight down with a gentle sideways sway — no player tracking.
           e.y += e.vy * dt;
-          const tx = (p1.x + p1.w / 2) - (e.x + e.w / 2);
-          const tier = (e as any).tier || 1;
-          e.x += Math.sign(tx) * Math.min(Math.abs(tx), 60 + tier * 15) * dt
-               + Math.sin(performance.now() * 0.001 + e.phase) * e.wob * dt;
+          e.x += Math.sin(performance.now() * 0.001 + e.phase) * e.wob * dt;
           if (e.x < 10) e.x = 10;
           if (e.x + e.w > W - 10) e.x = W - e.w - 10;
           e.rot += e.rs * dt;
@@ -1162,7 +1161,7 @@ export default function NeonArcadeGame() {
         }
         if (e.y > H + 80) { enemies.splice(i, 1); continue; }
         if (circleHit(e.x + e.w / 2, e.y + e.h / 2, e.w * 0.45, p1.x + p1.w / 2, p1.y + p1.h / 2, p1.w * 0.4)) {
-          hitPlayer(p1, "p1");
+          hitPlayer(p1, "p1", e.type === "boss" ? 2 : 1);
           if (e.type !== "boss") enemies.splice(i, 1);
           updateSoloHUD();
           if (p1.lives <= 0) { endGame(); return; }
