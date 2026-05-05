@@ -20,7 +20,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 #lives{color:var(--magenta);text-shadow:0 0 8px var(--magenta);font-size:14px;letter-spacing:3px;}
 #topCenter{position:absolute;left:50%;top:calc(10px + var(--sat));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;}
 #level{font-size:10px;color:var(--cyan);}
-#autoBar{position:absolute;top:calc(10px + var(--sat));left:50%;transform:translateX(-50%);display:none;align-items:center;gap:5px;font-size:9px;background:rgba(0,0,0,.55);padding:5px 10px;border:1px solid rgba(0,255,255,.35);border-radius:6px;color:#8ff;text-shadow:0 0 4px var(--cyan);z-index:7;pointer-events:auto;}
+#autoBar{position:absolute;bottom:calc(18px + var(--sab));left:50%;transform:translateX(-50%);display:none;align-items:center;gap:5px;font-size:9px;background:rgba(0,0,0,.55);padding:5px 10px;border:1px solid rgba(0,255,255,.35);border-radius:6px;color:#8ff;text-shadow:0 0 4px var(--cyan);z-index:7;pointer-events:auto;}
 #autoBar input{width:14px;height:14px;accent-color:var(--magenta);margin:0;cursor:pointer;}
 #powerBar{position:absolute;bottom:calc(16px + var(--sab));left:50%;transform:translateX(-50%);width:min(260px,68vw);height:14px;border:2px solid var(--cyan);background:rgba(0,0,0,.6);display:none;z-index:6;overflow:hidden;pointer-events:none;}
 #powerFill{height:100%;width:0%;transition:width .1s linear;}
@@ -216,18 +216,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   <button id="menuBtn" class="nbtn nbtn-m" style="margin-top:8px">MAIN MENU</button>
 </div>
 <script>
-window.addEventListener('error',function(ev){
-  try{
-    var d=document.getElementById('__jserr');
-    if(!d){ d=document.createElement('div'); d.id='__jserr';
-      d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#900;color:#fff;font:11px/1.3 monospace;padding:10px;white-space:pre-wrap;max-height:60vh;overflow:auto;';
-      (document.body||document.documentElement).appendChild(d);
-    }
-    var msg=(ev&&ev.error&&(ev.error.stack||ev.error.message))||(ev&&ev.message)||String(ev);
-    d.textContent='JS ERROR @ '+(ev.filename||'?')+':'+(ev.lineno||'?')+'\\n'+msg;
-  }catch(e){}
-});
-(function(){try{
+(function(){
   var WS_URL='__WS_URL__';
   var API_URL='__API_URL__';
   var SHIPS=[
@@ -753,7 +742,7 @@ window.addEventListener('error',function(ev){
 
   function shootPlayer(p,owner){
     if(p.cd>0) return;
-    playLaser(); vibrate(8); p.cd=(p.rapid>0?.10:.20)*(p.cdMul||1);
+    playLaser(); p.cd=(p.rapid>0?.10:.20)*(p.cdMul||1);
     var cx=p.x+p.w/2, vy=p.facing*950, fy=p.facing===-1?p.y:p.y+p.h;
     if(p.triple>0){
       bullets.push({x:cx-14,y:fy,vx:0,vy:vy,w:4,h:16,owner:owner});
@@ -806,8 +795,8 @@ window.addEventListener('error',function(ev){
   }
   function hitPlayer(p,who,dmg){
     if(p.inv>0) return false;
-    if(p.shield>0){ p.shield=0; shake=Math.max(shake,8); explode(p.x+p.w/2,p.y+p.h/2,p.color,10); vibrate(40); return false; }
-    var d=dmg||1; p.lives=Math.max(0,p.lives-d); p.inv=2.0; shake=Math.max(shake,18+d*4); playExplode(); vibrate([60,30,80]); explode(p.x+p.w/2,p.y+p.h/2,who==='p1'?'#00ffff':'#ff00ff',28+d*8); return true;
+    if(p.shield>0){ p.shield=0; shake=Math.max(shake,8); explode(p.x+p.w/2,p.y+p.h/2,p.color,10); vibrate(20); return false; }
+    var d=dmg||1; p.lives=Math.max(0,p.lives-d); p.inv=2.0; shake=Math.max(shake,18+d*4); playExplode(); vibrate(40); explode(p.x+p.w/2,p.y+p.h/2,who==='p1'?'#00ffff':'#ff00ff',28+d*8); return true;
   }
   function pickActive(p){
     if(!p) return null;
@@ -1572,16 +1561,7 @@ window.addEventListener('error',function(ev){
     update(dt); render(dt);
   }
   showHUD('solo'); hiStart.textContent=String(highScore); updateCreditsUI(); resize(); requestAnimationFrame(loop);
-}catch(__e){
-  try{
-    var d=document.getElementById('__jserr');
-    if(!d){ d=document.createElement('div'); d.id='__jserr';
-      d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#900;color:#fff;font:11px/1.3 monospace;padding:10px;white-space:pre-wrap;max-height:60vh;overflow:auto;';
-      (document.body||document.documentElement).appendChild(d);
-    }
-    d.textContent='IIFE THREW: '+((__e&&(__e.stack||__e.message))||String(__e));
-  }catch(__e2){}
-}})();
+})();
 </script>
 </body>
 </html>`;

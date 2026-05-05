@@ -49,6 +49,10 @@ Mobile uses `Vibration` and a postMessage bridge from the WebView for haptics.
 
 **Expo Go gating** (`artifacts/neon-arcade-mobile/lib/nativeBridge.native.ts`): `react-native-google-mobile-ads` and `expo-in-app-purchases` are third-party native modules NOT bundled in Expo Go. Their `require()` doesn't throw there, but their module-init side effects corrupt the native↔JS bridge and silently kill all touch events (symptom: app loads but nothing is tappable). The bridge detects Expo Go via `Constants.executionEnvironment === ExecutionEnvironment.StoreClient` and skips those two requires; they still load in custom dev builds and production. `expo-secure-store` is first-party and is always required. Do NOT reintroduce unconditional requires of these modules.
 
+**WebView baseUrl required** (`artifacts/neon-arcade-mobile/app/index.tsx`): the WebView source MUST include `baseUrl: "https://neon-arcade.local/"`. Without it, the document origin is `about:blank` and iOS WKWebView throws SecurityError on `localStorage.getItem(...)`, which crashes the IIFE at the top of `gameHtml.ts` (line ~459) before any button click handlers are attached — visible symptom: menu renders, native HTML controls (checkbox) toggle, but no `<button>` taps work.
+
+Mobile vibration policy: do NOT call `vibrate()` on every laser shot — that buzzes the phone constantly because the auto-fire cooldown is 100–200ms. Vibrate only on damage events (shield break, hit) and keep durations modest (≤40ms, no patterns).
+
 ### Online multiplayer notes (May 2026 update)
 
 - Mobile WebSocket URL prioritizes `EXPO_PUBLIC_DOMAIN` over `window.location.host` because the mobile artifact's preview is served from the expo dev domain, which doesn't proxy `/api`.
