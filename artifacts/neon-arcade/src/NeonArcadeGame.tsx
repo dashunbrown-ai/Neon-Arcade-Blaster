@@ -1082,9 +1082,24 @@ export default function NeonArcadeGame() {
       if (state === "gameover") return;
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i], p = cPos(t);
+        // Online client: any touch on the canvas controls our P2 via the relay.
+        // iOS Safari suppresses pointer/mouse events once touchstart preventDefaults,
+        // so we MUST update netLocalInput directly here.
+        if (onlineRole === "client" && gameMode === "battle") {
+          netLocalInput.x = Math.max(0, Math.min(1, p.x / W));
+          netLocalInput.shoot = true;
+          continue;
+        }
         if (gameMode === "battle") {
-          if (p.y > H * 0.52) { touchP1.active = true; touchP1.x = p.x; p1!.justShot = true; }
-          else { touchP2.active = true; touchP2.x = p.x; p2!.justShot = true; }
+          if (onlineRole === "host") {
+            // Host only controls P1 (bottom). Ignore top-half taps so they
+            // don't waste a "justShot" on the remote-controlled P2.
+            touchP1.active = true; touchP1.x = p.x; p1!.justShot = true;
+          } else if (p.y > H * 0.52) {
+            touchP1.active = true; touchP1.x = p.x; p1!.justShot = true;
+          } else {
+            touchP2.active = true; touchP2.x = p.x; p2!.justShot = true;
+          }
         } else {
           touchP1.active = true; touchP1.x = p.x;
           p1!.justShot = true;
@@ -1095,9 +1110,18 @@ export default function NeonArcadeGame() {
       e.preventDefault();
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i], p = cPos(t);
+        if (onlineRole === "client" && gameMode === "battle") {
+          netLocalInput.x = Math.max(0, Math.min(1, p.x / W));
+          continue;
+        }
         if (gameMode === "battle") {
-          if (p.y > H * 0.52) { touchP1.active = true; touchP1.x = p.x; }
-          else { touchP2.active = true; touchP2.x = p.x; }
+          if (onlineRole === "host") {
+            touchP1.active = true; touchP1.x = p.x;
+          } else if (p.y > H * 0.52) {
+            touchP1.active = true; touchP1.x = p.x;
+          } else {
+            touchP2.active = true; touchP2.x = p.x;
+          }
         } else { touchP1.x = p.x; }
       }
     }

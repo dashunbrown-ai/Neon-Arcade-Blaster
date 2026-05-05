@@ -46,3 +46,4 @@ Mobile uses `Vibration` and a postMessage bridge from the WebView for haptics.
 - Mobile WebSocket URL prioritizes `EXPO_PUBLIC_DOMAIN` over `window.location.host` because the mobile artifact's preview is served from the expo dev domain, which doesn't proxy `/api`.
 - Web client lets joiners use either mouse/touch or arrow keys (WASD too) for movement.
 - Battle HUD shows "YOU (P1)" or "YOU (P2)" / "OPPONENT" labels in online mode so each player knows which ship they control.
+- iOS Safari fix: touch handlers now update `netLocalInput` directly when online client (because `e.preventDefault()` on touchstart suppresses synthetic pointer/mouse events on iOS, so the dedicated `pointermove`/`pointerdown` listeners never fire on iPhone). Online host's touch is also restricted to P1 movement only (top-half taps no longer waste a `justShot` on the remote-controlled P2).
