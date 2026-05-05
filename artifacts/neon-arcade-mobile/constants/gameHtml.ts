@@ -282,7 +282,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var level=1, kills=0;
   var p1=null, p2=null, bullets=[], enemies=[], particles=[], powerups=[], stars=[];
   var keys={}, autoFire=false, shake=0, enemyTimer=0, gridOffset=0;
-  var touchP1={active:false,x:0}, touchP2={active:false,x:0};
+  var touchP1={active:false,x:0,y:0}, touchP2={active:false,x:0,y:0};
   var audioCtx=null;
 
   function saveProgress(){
@@ -400,7 +400,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   }
   function mkPlayer(cx,y,pw,ph,col,facing,shipId){
     var s=getShip(shipId);
-    return {x:cx-pw/2,y:y,w:pw,h:ph,speed:s.speed,cdMul:s.cdMul,targetX:cx-pw/2,cd:0,rapid:0,triple:0,shield:0,inv:0,justShot:false,score:0,lives:5,color:col,facing:facing,shipShape:s.shape};
+    return {x:cx-pw/2,y:y,w:pw,h:ph,speed:s.speed,cdMul:s.cdMul,targetX:cx-pw/2,targetY:y,cd:0,rapid:0,triple:0,shield:0,inv:0,justShot:false,score:0,lives:5,color:col,facing:facing,shipShape:s.shape};
   }
   var MAX_LIVES=5;
   function heartStr(lives){
@@ -501,9 +501,17 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     shake=Math.max(shake,24); explode(W/2,80,'#ffdd33',60); playExplode();
   }
   function applyPowerup(p,type){ if(type==='rapid') p.rapid=8; else if(type==='triple') p.triple=8; else p.shield=8; }
-  function movePlayer(p,left,right,touch,dt){
-    if(touch.active){ p.targetX=Math.max(0,Math.min(W-p.w,touch.x-p.w/2)); p.x+=(p.targetX-p.x)*.32; }
-    else { p.x+=((left?-1:0)+(right?1:0))*p.speed*dt; p.x=Math.max(4,Math.min(W-p.w-4,p.x)); }
+  function movePlayer(p,left,right,up,down,touch,dt){
+    var yMin=H*0.42, yMax=H-p.h-8;
+    if(touch.active){
+      p.targetX=Math.max(0,Math.min(W-p.w,touch.x-p.w/2));
+      p.targetY=Math.max(yMin,Math.min(yMax,touch.y-p.h/2));
+      p.x+=(p.targetX-p.x)*.32;
+      p.y+=(p.targetY-p.y)*.32;
+    } else {
+      p.x+=((left?-1:0)+(right?1:0))*p.speed*dt; p.x=Math.max(4,Math.min(W-p.w-4,p.x));
+      p.y+=((up?-1:0)+(down?1:0))*p.speed*dt; p.y=Math.max(yMin,Math.min(yMax,p.y));
+    }
     p.cd-=dt; p.rapid=Math.max(0,p.rapid-dt); p.triple=Math.max(0,p.triple-dt); p.shield=Math.max(0,p.shield-dt); p.inv=Math.max(0,p.inv-dt);
   }
   function hitPlayer(p,who){
@@ -547,7 +555,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function updateSolo(dt){
     if(!p1) return;
     gridOffset=(gridOffset+dt*45)%40;
-    movePlayer(p1,keys['ArrowLeft']||keys['KeyA'],keys['ArrowRight']||keys['KeyD'],touchP1,dt);
+    movePlayer(p1,keys['ArrowLeft']||keys['KeyA'],keys['ArrowRight']||keys['KeyD'],keys['ArrowUp']||keys['KeyW'],keys['ArrowDown']||keys['KeyS'],touchP1,dt);
     if((keys['Space']||autoFire||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
     for(var i=bullets.length-1;i>=0;i--){ bullets[i].y+=bullets[i].vy*dt; if(bullets[i].y<-20||bullets[i].y>H+20) bullets.splice(i,1); }
     enemyTimer-=dt;
@@ -583,16 +591,16 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     gridOffset=(gridOffset+dt*20)%40;
     updatePowerBar(p1);
     var p1Alive=p1.lives>0, p2Alive=p2.lives>0;
-    if(p1Alive) movePlayer(p1,keys['KeyA'],keys['KeyD'],touchP1,dt);
+    if(p1Alive) movePlayer(p1,keys['KeyA'],keys['KeyD'],keys['KeyW'],keys['KeyS'],touchP1,dt);
     if(onlineRole==='host'){
       if(p2Alive){
-        var fauxTouch={active:true,x:netRemoteInput.x*W};
-        movePlayer(p2,false,false,fauxTouch,dt);
+        var fauxTouch={active:true,x:netRemoteInput.x*W,y:p2.y+p2.h/2};
+        movePlayer(p2,false,false,false,false,fauxTouch,dt);
         if((netRemoteInput.shoot||true)&&p2.cd<=0){ shootPlayer(p2,'p2'); }
       }
     } else {
       if(p2Alive){
-        movePlayer(p2,keys['ArrowLeft'],keys['ArrowRight'],touchP2,dt);
+        movePlayer(p2,keys['ArrowLeft'],keys['ArrowRight'],keys['ArrowUp'],keys['ArrowDown'],touchP2,dt);
         if((keys['Enter']||keys['ShiftRight']||keys['ShiftLeft']||autoFire||p2.justShot)&&p2.cd<=0){ shootPlayer(p2,'p2'); p2.justShot=false; }
       }
     }
@@ -771,17 +779,17 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     for(var i=0;i<e.changedTouches.length;i++){
       var t=e.changedTouches[i], p=cPos(t);
       if(gameMode==='battle'){
-        if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x;p1.justShot=true; }
-        else{ touchP2.active=true;touchP2.x=p.x;p2.justShot=true; }
-      } else { touchP1.active=true;touchP1.x=p.x; p1.justShot=true; }
+        if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x;touchP1.y=p.y;p1.justShot=true; }
+        else{ touchP2.active=true;touchP2.x=p.x;touchP2.y=p.y;p2.justShot=true; }
+      } else { touchP1.active=true;touchP1.x=p.x;touchP1.y=p.y; p1.justShot=true; }
     }
   },{passive:false});
   canvas.addEventListener('touchmove',function(e){
     e.preventDefault();
     for(var i=0;i<e.changedTouches.length;i++){
       var t=e.changedTouches[i],p=cPos(t);
-      if(gameMode==='battle'){ if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x; } else{ touchP2.active=true;touchP2.x=p.x; } }
-      else{ touchP1.x=p.x; }
+      if(gameMode==='battle'){ if(p.y>H*.52){ touchP1.active=true;touchP1.x=p.x;touchP1.y=p.y; } else{ touchP2.active=true;touchP2.x=p.x;touchP2.y=p.y; } }
+      else{ touchP1.x=p.x;touchP1.y=p.y; }
     }
   },{passive:false});
   canvas.addEventListener('touchend',function(e){ e.preventDefault(); if(e.touches.length===0){touchP1.active=false;touchP2.active=false;} },{passive:false});

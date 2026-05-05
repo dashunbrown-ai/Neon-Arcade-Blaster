@@ -83,7 +83,7 @@ function App() {
           </button>
         </div>
         <div className="battle-hint">
-          <p>SOLO: ARROWS/WASD + SPACE • DRAG TO MOVE</p>
+          <p>SOLO: ARROWS/WASD MOVE (ALL DIRECTIONS) + SPACE • DRAG TO MOVE</p>
           <p>BATTLE — P1: WASD+SPACE &nbsp;|&nbsp; P2: ARROWS+ENTER</p>
           <p>EARN 1 CREDIT PER 10 POINTS — UNLOCK SHIPS!</p>
         </div>
