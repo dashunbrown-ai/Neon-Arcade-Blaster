@@ -172,8 +172,9 @@ function App() {
             <span style={{ color: "#aef", fontSize: 11 }}>🔒 PARENTAL LOCK</span>
             <button id="setLockBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 16px", minWidth: 80 }}>OFF</button>
           </div>
+          <button id="setChangePinBtn" className="neon-btn hidden" style={{ fontSize: 10, padding: "8px 16px" }}>🔑 CHANGE PIN</button>
           <div style={{ fontSize: 8, color: "#889", textAlign: "center", lineHeight: 1.6, marginTop: -6 }}>
-            Locks Buy Credits &amp; Watch Ad with a 4-digit PIN.
+            Locks Watch Ad with a 4-digit PIN.
           </div>
           <button id="resetProgressBtn" className="neon-btn" style={{ marginTop: 12, borderColor: "#ff5555", color: "#ff5555", boxShadow: "0 0 14px rgba(255,85,85,0.5), inset 0 0 14px rgba(255,85,85,0.12)", textShadow: "0 0 6px #ff5555", fontSize: 10 }}>
             ⚠ RESET PROGRESS
@@ -181,6 +182,18 @@ function App() {
           <div id="resetMsg" style={{ minHeight: 14, fontSize: 9, color: "#ffdd33", textAlign: "center" }}></div>
         </div>
         <button id="settingsBackBtn" className="neon-btn" style={{ marginTop: 18 }}>◀ BACK</button>
+      </div>
+
+      <div id="pinModal" className="overlay hidden" style={{ zIndex: 9999, background: "rgba(0,0,8,0.92)" }}>
+        <h1 className="neon-title" id="pinTitle" style={{ fontSize: "clamp(18px,5vw,32px)" }}>ENTER PIN</h1>
+        <p id="pinSub" style={{ color: "#aef", fontSize: 11, margin: "8px 12px", textAlign: "center", maxWidth: 320 }}></p>
+        <input id="pinInput" type="tel" inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="off"
+          style={{ marginTop: 14, fontSize: 30, textAlign: "center", letterSpacing: 14, width: 200, padding: 10, background: "rgba(0,255,255,0.06)", border: "2px solid #00ffff", color: "#0ff", borderRadius: 8, outline: "none" }} />
+        <div id="pinMsg" style={{ minHeight: 16, fontSize: 10, color: "#ff5555", marginTop: 10, textAlign: "center" }}></div>
+        <div style={{ display: "flex", gap: 14, marginTop: 14 }}>
+          <button id="pinCancelBtn" className="neon-btn" style={{ padding: "10px 18px", borderColor: "#ff5555", color: "#ff5555", textShadow: "0 0 6px #ff5555", boxShadow: "0 0 14px rgba(255,85,85,0.5), inset 0 0 14px rgba(255,85,85,0.12)" }}>CANCEL</button>
+          <button id="pinOkBtn" className="neon-btn" style={{ padding: "10px 18px" }}>OK</button>
+        </div>
       </div>
 
       <div id="paused" className="overlay hidden">

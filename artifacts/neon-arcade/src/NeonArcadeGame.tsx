@@ -1013,7 +1013,14 @@ export default function NeonArcadeGame() {
     let _continueUsed = false;
     function doContinue() {
       if (_continueUsed || state !== "gameover" || !p1) return;
-      if (!requirePin("watch an ad to continue")) return;
+      if (parentalLock && parentalPin) {
+        requirePin("watch an ad to continue").then((ok) => { if (ok) _doContinueNow(); });
+        return;
+      }
+      _doContinueNow();
+    }
+    function _doContinueNow() {
+      if (_continueUsed || state !== "gameover" || !p1) return;
       const cBtn = document.getElementById("continueBtn") as HTMLButtonElement | null;
       if (!cBtn) return;
       _continueUsed = true;
@@ -1752,23 +1759,72 @@ export default function NeonArcadeGame() {
     const setVibrateBtn = $("setVibrateBtn");
     const setAutoBtn = $("setAutoBtn");
     const setLockBtn = document.getElementById("setLockBtn") as HTMLElement | null;
+    const setChangePinBtn = document.getElementById("setChangePinBtn") as HTMLElement | null;
     const resetMsg = $("resetMsg");
     let parentalLock = localStorage.getItem("neonParentalLock") === "on";
     let parentalPin = localStorage.getItem("neonParentalPin") || "";
-    function isPin(s: string | null): s is string { return typeof s === "string" && /^[0-9]{4}$/.test(s); }
-    function requirePin(reason: string): boolean {
-      if (!parentalLock || !parentalPin) return true;
-      const entered = window.prompt(`Parental Lock — enter 4-digit PIN to ${reason}:`, "");
-      if (entered === null) return false;
-      if (entered === parentalPin) return true;
-      window.alert("Incorrect PIN."); return false;
+    if (parentalLock && !/^[0-9]{4}$/.test(parentalPin)) { parentalLock = false; localStorage.setItem("neonParentalLock", "off"); }
+    // ---- PIN modal ----
+    const pinModal = document.getElementById("pinModal") as HTMLElement | null;
+    const pinTitleEl = document.getElementById("pinTitle") as HTMLElement | null;
+    const pinSubEl = document.getElementById("pinSub") as HTMLElement | null;
+    const pinInput = document.getElementById("pinInput") as HTMLInputElement | null;
+    const pinMsgEl = document.getElementById("pinMsg") as HTMLElement | null;
+    const pinOkBtn = document.getElementById("pinOkBtn") as HTMLButtonElement | null;
+    const pinCancelBtn = document.getElementById("pinCancelBtn") as HTMLButtonElement | null;
+    let _pinResolve: ((v: string | null) => void) | null = null;
+    function askPin(title: string, sub: string): Promise<string | null> {
+      return new Promise((resolve) => {
+        if (!pinModal || !pinTitleEl || !pinSubEl || !pinInput || !pinMsgEl) { resolve(null); return; }
+        if (_pinResolve) { _pinResolve(null); }
+        _pinResolve = resolve;
+        pinTitleEl.textContent = title; pinSubEl.textContent = sub; pinInput.value = ""; pinMsgEl.textContent = "";
+        pinModal.classList.remove("hidden");
+        setTimeout(() => { try { pinInput.focus(); } catch {} }, 60);
+      });
     }
-    function setupParentalPin(): boolean {
-      const a = window.prompt("Set a NEW 4-digit PIN for the Parental Lock:", "");
-      if (!isPin(a)) { window.alert("PIN must be exactly 4 digits."); return false; }
-      const b = window.prompt("Re-enter the 4-digit PIN to confirm:", "");
-      if (a !== b) { window.alert("PINs do not match."); return false; }
-      parentalPin = a; localStorage.setItem("neonParentalPin", parentalPin); return true;
+    function _closePin(val: string | null) { if (pinModal) pinModal.classList.add("hidden"); const r = _pinResolve; _pinResolve = null; if (r) r(val); }
+    if (pinOkBtn && pinInput && pinMsgEl) {
+      pinOkBtn.addEventListener("click", () => {
+        const v = (pinInput.value || "").trim();
+        if (!/^[0-9]{4}$/.test(v)) { pinMsgEl.textContent = "PIN must be exactly 4 digits."; return; }
+        _closePin(v);
+      });
+    }
+    if (pinCancelBtn) pinCancelBtn.addEventListener("click", () => _closePin(null));
+    if (pinInput && pinOkBtn && pinMsgEl) {
+      pinInput.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter") pinOkBtn.click(); });
+      pinInput.addEventListener("input", () => { pinMsgEl.textContent = ""; pinInput.value = pinInput.value.replace(/[^0-9]/g, "").slice(0, 4); });
+    }
+    function showPinInfo(title: string, sub: string): Promise<void> {
+      return new Promise((resolve) => {
+        if (!pinModal || !pinTitleEl || !pinSubEl || !pinInput || !pinCancelBtn || !pinOkBtn || !pinMsgEl) { resolve(); return; }
+        if (_pinResolve) { _pinResolve(null); }
+        pinTitleEl.textContent = title; pinSubEl.textContent = sub; pinInput.value = ""; pinMsgEl.textContent = "";
+        pinInput.style.display = "none"; pinCancelBtn.style.display = "none";
+        pinModal.classList.remove("hidden");
+        const restore = () => { pinInput.style.display = ""; pinCancelBtn.style.display = ""; };
+        const handler = () => { restore(); pinOkBtn.removeEventListener("click", handler); pinModal.classList.add("hidden"); resolve(); };
+        pinOkBtn.addEventListener("click", handler);
+      });
+    }
+    function requirePin(reason: string): Promise<boolean> {
+      if (!parentalLock || !parentalPin) return Promise.resolve(true);
+      return askPin("PARENTAL LOCK", `Enter PIN to ${reason}`).then((entered) => {
+        if (entered === null) return false;
+        if (entered === parentalPin) return true;
+        return showPinInfo("INCORRECT PIN", "The PIN you entered is wrong.").then(() => false);
+      });
+    }
+    function setupParentalPin(): Promise<boolean> {
+      return askPin("SET PARENTAL PIN", "Choose a new 4-digit PIN").then((a) => {
+        if (a === null) return false;
+        return askPin("CONFIRM PIN", "Re-enter your 4-digit PIN").then((b) => {
+          if (b === null) return false;
+          if (a !== b) return showPinInfo("PINS DO NOT MATCH", "Try setting your PIN again.").then(() => false);
+          parentalPin = a; localStorage.setItem("neonParentalPin", parentalPin); return true;
+        });
+      });
     }
     function styleToggle(btn: HTMLElement, on: boolean) {
       btn.textContent = on ? "ON" : "OFF";
@@ -1783,6 +1839,7 @@ export default function NeonArcadeGame() {
       styleToggle(setVibrateBtn, vibrateOn);
       styleToggle(setAutoBtn, savedAuto);
       if (setLockBtn) styleToggle(setLockBtn, parentalLock);
+      if (setChangePinBtn) { if (parentalLock) setChangePinBtn.classList.remove("hidden"); else setChangePinBtn.classList.add("hidden"); }
     }
     function openSettings() { startOverlay.classList.add("hidden"); settingsOverlay.classList.remove("hidden"); resetMsg.textContent = ""; refreshSettingsUI(); }
     function closeSettings() { settingsOverlay.classList.add("hidden"); startOverlay.classList.remove("hidden"); }
@@ -1811,14 +1868,26 @@ export default function NeonArcadeGame() {
     });
     if (setLockBtn) setLockBtn.addEventListener("click", () => {
       if (!parentalLock) {
-        if (!setupParentalPin()) return;
-        parentalLock = true; localStorage.setItem("neonParentalLock", "on");
-        window.alert("Parental Lock enabled. Watch Ad now requires your PIN.");
+        setupParentalPin().then((ok) => {
+          if (!ok) return;
+          parentalLock = true; localStorage.setItem("neonParentalLock", "on");
+          refreshSettingsUI();
+          showPinInfo("PARENTAL LOCK ON", "Watch Ad now requires your 4-digit PIN.");
+        });
       } else {
-        if (!requirePin("disable Parental Lock")) return;
-        parentalLock = false; localStorage.setItem("neonParentalLock", "off");
+        requirePin("turn off Parental Lock").then((ok) => {
+          if (!ok) return;
+          parentalLock = false; localStorage.setItem("neonParentalLock", "off");
+          refreshSettingsUI();
+        });
       }
-      refreshSettingsUI();
+    });
+    if (setChangePinBtn) setChangePinBtn.addEventListener("click", () => {
+      if (!parentalLock) { refreshSettingsUI(); return; }
+      requirePin("change your PIN").then((ok) => {
+        if (!ok) return;
+        setupParentalPin().then((done) => { if (done) showPinInfo("PIN UPDATED", "Your new PIN has been saved."); });
+      });
     });
     $("resetProgressBtn")?.addEventListener("click", () => {
       if (!confirm("Reset all progress? This will erase your high score, credits and unlocked ships.")) return;

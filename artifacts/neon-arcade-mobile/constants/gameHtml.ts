@@ -180,6 +180,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128244; VIBRATION</span><button id="setVibrateBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">ON</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128299; AUTO-FIRE</span><button id="setAutoBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">OFF</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128274; PARENTAL LOCK</span><button id="setLockBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">OFF</button></div>
+    <button id="setChangePinBtn" class="nbtn hidden" style="font-size:9px;padding:8px 14px;min-height:38px;">&#128273; CHANGE PIN</button>
     <div style="font-size:7px;color:#889;text-align:center;line-height:1.6;margin-top:-6px;">Locks Buy Credits &amp; Watch Ad with a 4-digit PIN.</div>
     <button id="restorePurchasesBtn" class="nbtn" style="margin-top:4px;font-size:9px;padding:10px 14px;min-height:44px;">&#8635; RESTORE PURCHASES</button>
     <button id="resetProgressBtn" class="nbtn" style="margin-top:4px;border-color:#ff5555;color:#ff5555;box-shadow:0 0 14px rgba(255,85,85,.5),inset 0 0 14px rgba(255,85,85,.12);text-shadow:0 0 6px #ff5555;font-size:9px;min-height:44px;">&#9888; RESET PROGRESS</button>
@@ -191,6 +192,17 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     <div style="text-align:center;font-size:8px;color:#668;margin-top:6px;">VERSION <span id="appVer">1.0.0</span></div>
   </div>
   <button id="settingsBackBtn" class="nbtn" style="margin-top:16px;min-height:44px;">&#9664; BACK</button>
+</div>
+<div id="pinModal" class="overlay hidden" style="z-index:9999;background:rgba(0,0,8,.92);">
+  <h1 class="neon-title" id="pinTitle" style="font-size:clamp(18px,5vw,32px)">ENTER PIN</h1>
+  <p id="pinSub" style="color:#aef;font-size:10px;margin:8px 12px;text-align:center;max-width:300px;"></p>
+  <input id="pinInput" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off"
+    style="margin-top:14px;font-size:30px;text-align:center;letter-spacing:14px;width:180px;padding:10px;background:rgba(0,255,255,.06);border:2px solid #00ffff;color:#0ff;border-radius:8px;outline:none;font-family:'Press Start 2P',monospace;" />
+  <div id="pinMsg" style="min-height:14px;font-size:9px;color:#ff5555;margin-top:10px;text-align:center;"></div>
+  <div style="display:flex;gap:14px;margin-top:14px;">
+    <button id="pinCancelBtn" class="nbtn" style="min-height:44px;padding:10px 18px;border-color:#ff5555;color:#ff5555;text-shadow:0 0 6px #ff5555;box-shadow:0 0 14px rgba(255,85,85,.5),inset 0 0 14px rgba(255,85,85,.12);">CANCEL</button>
+    <button id="pinOkBtn" class="nbtn" style="min-height:44px;padding:10px 18px;">OK</button>
+  </div>
 </div>
 <div id="paused" class="overlay hidden"><h1>PAUSED</h1><p>Tap background to Resume</p><button id="pausedMenuBtn" class="nbtn nbtn-m" style="margin-top:18px">MAIN MENU</button></div>
 <div id="gameover" class="overlay hidden">
@@ -697,9 +709,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     gameoverOv.classList.remove('hidden');
   }
   var _continueUsed=false;
-  function doContinue(){
+  function doContinue(){ if(parentalLock && parentalPin){ requirePin('watch an ad to continue').then(function(ok){ if(ok) _doContinueNow(); }); return; } _doContinueNow(); }
+  function _doContinueNow(){
     if(_continueUsed || state!=='gameover' || !p1) return;
-    if(!requirePin('watch an ad to continue')) return;
     var cBtn=$('continueBtn'); if(!cBtn) return;
     _continueUsed=true;
     cBtn.disabled=true; cBtn.style.opacity='.55'; cBtn.innerHTML='LOADING AD...';
@@ -1325,26 +1337,63 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   $('paused').addEventListener('click',togglePause);
   $('pausedMenuBtn').addEventListener('click',function(e){ e.stopPropagation(); returnToMenu(); });
 
-  var settingsOv=$('settings'), setMusicBtn=$('setMusicBtn'), setSoundBtn=$('setSoundBtn'), setVibrateBtn=$('setVibrateBtn'), setAutoBtn=$('setAutoBtn'), setLockBtn=$('setLockBtn'), resetMsg=$('resetMsg');
+  var settingsOv=$('settings'), setMusicBtn=$('setMusicBtn'), setSoundBtn=$('setSoundBtn'), setVibrateBtn=$('setVibrateBtn'), setAutoBtn=$('setAutoBtn'), setLockBtn=$('setLockBtn'), setChangePinBtn=$('setChangePinBtn'), resetMsg=$('resetMsg');
   var parentalLock=localStorage.getItem('neonParentalLock')==='on';
   var parentalPin=localStorage.getItem('neonParentalPin')||'';
-  function isPin(s){ return typeof s==='string' && /^[0-9]{4}$/.test(s); }
+  if(parentalLock && !/^[0-9]{4}$/.test(parentalPin)){ parentalLock=false; localStorage.setItem('neonParentalLock','off'); }
+  // ---- PIN modal (works inside iOS WKWebView; window.prompt is blocked there) ----
+  var pinModal=$('pinModal'), pinTitle=$('pinTitle'), pinSub=$('pinSub'), pinInput=$('pinInput'), pinMsg=$('pinMsg'), pinOkBtn=$('pinOkBtn'), pinCancelBtn=$('pinCancelBtn');
+  var _pinResolve=null;
+  function askPin(title,sub){
+    return new Promise(function(resolve){
+      if(_pinResolve){ _pinResolve(null); }
+      _pinResolve=resolve;
+      pinTitle.textContent=title; pinSub.textContent=sub||''; pinInput.value=''; pinMsg.textContent='';
+      pinModal.classList.remove('hidden');
+      setTimeout(function(){ try{ pinInput.focus(); }catch(e){} },60);
+    });
+  }
+  function _closePin(val){ pinModal.classList.add('hidden'); var r=_pinResolve; _pinResolve=null; if(r) r(val); }
+  pinOkBtn.addEventListener('click',function(){
+    var v=(pinInput.value||'').trim();
+    if(!/^[0-9]{4}$/.test(v)){ pinMsg.textContent='PIN must be exactly 4 digits.'; return; }
+    _closePin(v);
+  });
+  pinCancelBtn.addEventListener('click',function(){ _closePin(null); });
+  pinInput.addEventListener('keydown',function(e){ if(e.key==='Enter'){ pinOkBtn.click(); } });
+  pinInput.addEventListener('input',function(){ pinMsg.textContent=''; pinInput.value=pinInput.value.replace(/[^0-9]/g,'').slice(0,4); });
+  function showPinInfo(title,sub){
+    return new Promise(function(resolve){
+      if(_pinResolve){ _pinResolve(null); }
+      _pinResolve=function(){ resolve(); };
+      pinTitle.textContent=title; pinSub.textContent=sub||''; pinInput.value=''; pinMsg.textContent='';
+      pinInput.style.display='none'; pinCancelBtn.style.display='none';
+      pinModal.classList.remove('hidden');
+      var restore=function(){ pinInput.style.display=''; pinCancelBtn.style.display=''; };
+      var oldOk=pinOkBtn.onclick;
+      pinOkBtn.onclick=function(){ restore(); pinOkBtn.onclick=oldOk; _closePin(null); };
+    });
+  }
   function requirePin(reason){
-    if(!parentalLock || !parentalPin) return true;
-    var entered=window.prompt('Parental Lock — enter 4-digit PIN to '+reason+':','');
-    if(entered===null) return false;
-    if(entered===parentalPin) return true;
-    window.alert('Incorrect PIN.'); return false;
+    if(!parentalLock || !parentalPin) return Promise.resolve(true);
+    return askPin('PARENTAL LOCK','Enter PIN to '+reason).then(function(entered){
+      if(entered===null) return false;
+      if(entered===parentalPin) return true;
+      return showPinInfo('INCORRECT PIN','The PIN you entered is wrong.').then(function(){ return false; });
+    });
   }
   function setupParentalPin(){
-    var p1=window.prompt('Set a NEW 4-digit PIN for the Parental Lock:','');
-    if(!isPin(p1)){ window.alert('PIN must be exactly 4 digits.'); return false; }
-    var p2=window.prompt('Re-enter the 4-digit PIN to confirm:','');
-    if(p1!==p2){ window.alert('PINs do not match.'); return false; }
-    parentalPin=p1; localStorage.setItem('neonParentalPin',parentalPin); return true;
+    return askPin('SET PARENTAL PIN','Choose a new 4-digit PIN').then(function(a){
+      if(a===null) return false;
+      return askPin('CONFIRM PIN','Re-enter your 4-digit PIN').then(function(b){
+        if(b===null) return false;
+        if(a!==b){ return showPinInfo('PINS DO NOT MATCH','Try setting your PIN again.').then(function(){ return false; }); }
+        parentalPin=a; localStorage.setItem('neonParentalPin',parentalPin); return true;
+      });
+    });
   }
   function styleToggle(btn,on){ btn.textContent=on?'ON':'OFF'; btn.style.borderColor=on?'#00ff88':'#ff5555'; btn.style.color=on?'#00ff88':'#ff5555'; btn.style.textShadow=on?'0 0 6px #00ff88':'0 0 6px #ff5555'; btn.style.boxShadow=on?'0 0 14px rgba(0,255,136,.5)':'0 0 14px rgba(255,85,85,.4)'; }
-  function refreshSettingsUI(){ styleToggle(setMusicBtn,musicOn); styleToggle(setSoundBtn,soundOn); styleToggle(setVibrateBtn,vibrateOn); styleToggle(setAutoBtn,savedAuto); if(setLockBtn) styleToggle(setLockBtn,parentalLock); }
+  function refreshSettingsUI(){ styleToggle(setMusicBtn,musicOn); styleToggle(setSoundBtn,soundOn); styleToggle(setVibrateBtn,vibrateOn); styleToggle(setAutoBtn,savedAuto); if(setLockBtn) styleToggle(setLockBtn,parentalLock); if(setChangePinBtn){ if(parentalLock) setChangePinBtn.classList.remove('hidden'); else setChangePinBtn.classList.add('hidden'); } }
   function openSettings(){ startOv.classList.add('hidden'); settingsOv.classList.remove('hidden'); resetMsg.textContent=''; refreshSettingsUI(); }
   function closeSettings(){ settingsOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
   $('settingsBtn').addEventListener('click',openSettings);
@@ -1364,7 +1413,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var _storeMsgTimer=null;
   function showStoreMsg(text,color,sticky){ if(!storeMsg) return; if(_storeMsgTimer){ clearTimeout(_storeMsgTimer); _storeMsgTimer=null; } storeMsg.style.color=color||'#00ff88'; storeMsg.style.textShadow='0 0 6px '+(color||'#00ff88'); storeMsg.textContent=text; if(!sticky){ _storeMsgTimer=setTimeout(function(){ if(storeMsg.textContent===text) storeMsg.textContent=''; _storeMsgTimer=null; },5000); } }
   function refreshStoreUI(){ if(crStore) crStore.textContent=String(credits); var ra=$('removeAdsBtn'); if(ra&&noAds){ ra.disabled=true; ra.style.opacity='.5'; ra.textContent='\u2714 ADS REMOVED'; } }
-  function openStore(){ if(!requirePin('open the store')) return; startOv.classList.add('hidden'); storeOv.classList.remove('hidden'); if(storeMsg) storeMsg.textContent=''; refreshStoreUI(); }
+  function _openStoreNow(){ startOv.classList.add('hidden'); storeOv.classList.remove('hidden'); if(storeMsg) storeMsg.textContent=''; refreshStoreUI(); }
+  function openStore(){ if(parentalLock && parentalPin){ requirePin('open the store').then(function(ok){ if(ok) _openStoreNow(); }); return; } _openStoreNow(); }
   function closeStore(){ storeOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
   function grantCredits(n){ credits+=n; saveProgress(); updateCreditsUI(); refreshStoreUI(); playPower&&playPower(); }
   // Native bridge will call window.__creditGrant(n) / window.__purchaseResult({sku,ok,msg}) / window.__adResult({ok,msg})
@@ -1451,14 +1501,28 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   setAutoBtn.addEventListener('click',function(){ var v=!savedAuto; autoFire=v; savedAuto=v; localStorage.setItem('neonAuto',v?'on':'off'); var a1=$('autofire'),a2=$('autoStart'); if(a1) a1.checked=v; if(a2) a2.checked=v; refreshSettingsUI(); });
   if(setLockBtn) setLockBtn.addEventListener('click',function(){
     if(!parentalLock){
-      if(!setupParentalPin()) return;
-      parentalLock=true; localStorage.setItem('neonParentalLock','on');
-      window.alert('Parental Lock enabled. Buy Credits and Watch Ad now require your PIN.');
+      setupParentalPin().then(function(ok){
+        if(!ok) return;
+        parentalLock=true; localStorage.setItem('neonParentalLock','on');
+        refreshSettingsUI();
+        showPinInfo('PARENTAL LOCK ON','Buy Credits and Watch Ad now require your 4-digit PIN.');
+      });
     } else {
-      if(!requirePin('disable Parental Lock')) return;
-      parentalLock=false; localStorage.setItem('neonParentalLock','off');
+      requirePin('turn off Parental Lock').then(function(ok){
+        if(!ok) return;
+        parentalLock=false; localStorage.setItem('neonParentalLock','off');
+        refreshSettingsUI();
+      });
     }
-    refreshSettingsUI();
+  });
+  if(setChangePinBtn) setChangePinBtn.addEventListener('click',function(){
+    if(!parentalLock){ refreshSettingsUI(); return; }
+    requirePin('change your PIN').then(function(ok){
+      if(!ok) return;
+      setupParentalPin().then(function(done){
+        if(done) showPinInfo('PIN UPDATED','Your new PIN has been saved.');
+      });
+    });
   });
   $('resetProgressBtn').addEventListener('click',function(){
     if(!confirm('Reset all progress? This will erase your high score, credits and unlocked ships.')) return;
