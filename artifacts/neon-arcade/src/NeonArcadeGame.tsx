@@ -226,7 +226,7 @@ export default function NeonArcadeGame() {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.scale(dpr, dpr);
       initStars();
       if (p1) p1.y = H - p1.h - 30;
-      if (p2) p2.y = p2.h + 30;
+      if (p2) p2.y = H - p2.h - 30;
     }
 
     function initStars() {
@@ -417,13 +417,17 @@ export default function NeonArcadeGame() {
       initAudio();
       gameMode = "battle";
       const pw = Math.max(32, Math.min(56, W * 0.075)), ph = pw * 1.25;
-      p1 = makePlayer(W / 2, H - ph - 30, pw, ph, "#00ffff", -1, currentShipId);
-      p2 = makePlayer(W / 2, ph + 30, pw, ph, "#ff00ff", 1, currentShipId);
+      p1 = makePlayer(W * 0.35, H - ph - 30, pw, ph, "#00ffff", -1, currentShipId);
+      p2 = makePlayer(W * 0.65, H - ph - 30, pw, ph, "#ff00ff", -1, currentShipId);
       bullets = []; enemies = []; particles = []; powerups = [];
       level = 1; kills = 0; enemyTimer = 0; shake = 0;
+      autoFire = savedAuto;
+      const aHud2 = document.getElementById("autofire") as HTMLInputElement | null;
+      const aSt2 = document.getElementById("autoStart") as HTMLInputElement | null;
+      if (aHud2) aHud2.checked = autoFire;
+      if (aSt2) aSt2.checked = autoFire;
       showHUD("battle"); updateBattleHUD();
       powerBar.style.display = "none";
-      // Reset HUD role labels in case they were overridden by a previous online match
       const bp1 = document.querySelector(".battle-p1 .bp-role") as HTMLElement | null;
       const bp2 = document.querySelector(".battle-p2 .bp-role") as HTMLElement | null;
       if (bp1) bp1.textContent = "P1 \u25C0 WASD";
@@ -472,11 +476,11 @@ export default function NeonArcadeGame() {
       initAudio();
       gameMode = "battle";
       const pw = Math.max(32, Math.min(56, W * 0.075)), ph = pw * 1.25;
-      p1 = makePlayer(W / 2, H - ph - 30, pw, ph, "#00ffff", -1, currentShipId);
-      p2 = makePlayer(W / 2, ph + 30, pw, ph, "#ff00ff", 1, currentShipId);
+      p1 = makePlayer(W * 0.35, H - ph - 30, pw, ph, "#00ffff", -1, currentShipId);
+      p2 = makePlayer(W * 0.65, H - ph - 30, pw, ph, "#ff00ff", -1, currentShipId);
       bullets = []; enemies = []; particles = []; powerups = [];
       level = 1; kills = 0; enemyTimer = 0; shake = 0;
-      netRemoteInput = { x: 0.5, shoot: false };
+      netRemoteInput = { x: 0.65, shoot: false };
       netLocalInput = { x: 0.5, shoot: false };
       showHUD("battle"); updateBattleHUD();
       powerBar.style.display = "none";
@@ -590,7 +594,7 @@ export default function NeonArcadeGame() {
       const sp1 = { x: p1.x, y: p1.y, l: p1.lives, s: p1.score, sh: p1.shield, tr: p1.triple, r: p1.rapid, i: p1.inv };
       const sp2 = { x: p2.x, y: p2.y, l: p2.lives, s: p2.score, sh: p2.shield, tr: p2.triple, r: p2.rapid, i: p2.inv };
       const b = bullets.slice(0, 80).map((bb) => [Math.round(bb.x), Math.round(bb.y), bb.vy, bb.owner === "p1" ? 0 : 1]);
-      const e = enemies.slice(0, 40).map((ee) => [ee.type === "asteroid" ? 0 : 1, Math.round(ee.x), Math.round(ee.y), Math.round(ee.w), Math.round(ee.h), +ee.rot.toFixed(2), ee.hp, ee.poly ? ee.poly.length : 0]);
+      const e = enemies.slice(0, 40).map((ee) => [ee.type === "asteroid" ? 0 : ee.type === "boss" ? 2 : 1, Math.round(ee.x), Math.round(ee.y), Math.round(ee.w), Math.round(ee.h), +ee.rot.toFixed(2), ee.hp, ee.poly ? ee.poly.length : 0]);
       const pu = powerups.slice(0, 12).map((p) => [Math.round(p.x), Math.round(p.y), ["rapid","triple","shield"].indexOf(p.type), +p.t.toFixed(2)]);
       try { ws.send(JSON.stringify({ t: "state", p1: sp1, p2: sp2, b, e, pu, lv: level, sk: shake })); netSentCount++; } catch {}
     }
@@ -609,7 +613,7 @@ export default function NeonArcadeGame() {
       if (m.p1) { p1.x = m.p1.x; p1.y = m.p1.y; p1.lives = m.p1.l; p1.score = m.p1.s; p1.shield = m.p1.sh; p1.triple = m.p1.tr; p1.rapid = m.p1.r; p1.inv = m.p1.i; }
       if (m.p2) { p2.x = m.p2.x; p2.y = m.p2.y; p2.lives = m.p2.l; p2.score = m.p2.s; p2.shield = m.p2.sh; p2.triple = m.p2.tr; p2.rapid = m.p2.r; p2.inv = m.p2.i; }
       bullets = (m.b || []).map((a) => ({ x: a[0], y: a[1], vx: 0, vy: a[2], w: 4, h: 18, owner: a[3] === 0 ? "p1" : "p2" } as Bullet));
-      enemies = (m.e || []).map((a) => ({ type: a[0] === 0 ? "asteroid" : "alien", x: a[1], y: a[2], w: a[3], h: a[4], vx: 0, vy: 0, hp: a[6], rot: a[5], rs: 0, phase: 0, wob: 0, pts: 0, poly: a[7] ? new Array(a[7]).fill(1) : null } as Enemy));
+      enemies = (m.e || []).map((a) => ({ type: a[0] === 0 ? "asteroid" : a[0] === 2 ? "boss" : "alien", x: a[1], y: a[2], w: a[3], h: a[4], vx: 0, vy: 0, hp: a[6], rot: a[5], rs: 0, phase: 0, wob: 0, pts: 0, poly: a[7] ? new Array(a[7]).fill(1) : null } as Enemy));
       powerups = (m.pu || []).map((a) => ({ x: a[0], y: a[1], vx: 0, vy: 0, w: 28, h: 28, type: ["rapid","triple","shield"][a[2]] || "rapid", t: a[3] } as Powerup));
       level = m.lv || 1;
       if (typeof m.sk === "number") shake = Math.max(shake, m.sk);
@@ -691,18 +695,15 @@ export default function NeonArcadeGame() {
     }
 
     function spawnBattleEnemy() {
-      const fromLeft = Math.random() < 0.5;
       const isAlien = Math.random() < 0.6 + Math.min(0.2, level * 0.025);
       const size = isAlien ? rand(22, 36) : rand(28, 46);
-      const spd = rand(90, 160) + level * 12;
       enemies.push({
         type: isAlien ? "alien" : "asteroid",
-        x: fromLeft ? -size : W + size,
-        y: rand(H * 0.15, H * 0.85),
-        w: size, h: size, vx: fromLeft ? spd : -spd, vy: 0,
+        x: rand(size, W - size) - size / 2, y: -size - 10,
+        w: size, h: size, vx: 0, vy: rand(80, 140) + level * 14,
         hp: isAlien ? 1 : level > 2 ? 3 : 2,
         rot: 0, rs: rand(-2, 2), phase: Math.random() * 6.28,
-        wob: rand(30, 70), pts: isAlien ? 20 : 15,
+        wob: isAlien ? rand(30, 50) : 14, pts: isAlien ? 20 : 15,
         poly: isAlien ? null : Array.from({ length: 9 }, () => 0.75 + Math.random() * 0.35),
       });
     }
@@ -839,26 +840,29 @@ export default function NeonArcadeGame() {
     function updateBattle(dt: number) {
       if (!p1 || !p2) return;
       gridOffset = (gridOffset + dt * 20) % 40;
+      const p1Alive = p1.lives > 0, p2Alive = p2.lives > 0;
 
-      movePlayer(p1, keys["KeyA"], keys["KeyD"], touchP1, dt);
+      if (p1Alive) movePlayer(p1, keys["KeyA"], keys["KeyD"], touchP1, dt);
       if (onlineRole === "host") {
-        const tx = netRemoteInput.x * W - p2.w / 2;
-        p2.targetX = Math.max(0, Math.min(W - p2.w, tx));
-        p2.x += (p2.targetX - p2.x) * 0.32;
-        p2.cd -= dt;
-        p2.rapid = Math.max(0, p2.rapid - dt);
-        p2.triple = Math.max(0, p2.triple - dt);
-        p2.shield = Math.max(0, p2.shield - dt);
-        p2.inv = Math.max(0, p2.inv - dt);
+        if (p2Alive) {
+          const tx = netRemoteInput.x * W - p2.w / 2;
+          p2.targetX = Math.max(0, Math.min(W - p2.w, tx));
+          p2.x += (p2.targetX - p2.x) * 0.32;
+          p2.cd -= dt;
+          p2.rapid = Math.max(0, p2.rapid - dt);
+          p2.triple = Math.max(0, p2.triple - dt);
+          p2.shield = Math.max(0, p2.shield - dt);
+          p2.inv = Math.max(0, p2.inv - dt);
+        }
       } else {
-        movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], touchP2, dt);
+        if (p2Alive) movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], touchP2, dt);
       }
 
-      if ((keys["Space"] || p1.justShot) && p1.cd <= 0) { shootPlayer(p1, "p1"); p1.justShot = false; }
+      if (p1Alive && (keys["Space"] || autoFire || p1.justShot) && p1.cd <= 0) { shootPlayer(p1, "p1"); p1.justShot = false; }
       if (onlineRole === "host") {
-        if (netRemoteInput.shoot && p2.cd <= 0) { shootPlayer(p2, "p2"); }
+        if (p2Alive && netRemoteInput.shoot && p2.cd <= 0) { shootPlayer(p2, "p2"); }
       } else {
-        if ((keys["Enter"] || keys["ShiftRight"] || keys["ShiftLeft"] || p2.justShot) && p2.cd <= 0) { shootPlayer(p2, "p2"); p2.justShot = false; }
+        if (p2Alive && (keys["Enter"] || keys["ShiftRight"] || keys["ShiftLeft"] || autoFire || p2.justShot) && p2.cd <= 0) { shootPlayer(p2, "p2"); p2.justShot = false; }
       }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
@@ -875,10 +879,18 @@ export default function NeonArcadeGame() {
 
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
-        e.x += e.vx * dt;
-        e.y += Math.sin(e.x * 0.012 + e.phase) * e.wob * dt;
-        e.rot += e.rs * dt;
-        if (e.x < -110 || e.x > W + 110) { enemies.splice(i, 1); continue; }
+        if (e.type === "boss") {
+          e.x += e.vx * dt;
+          if (e.x <= 10) { e.x = 10; e.vx = Math.abs(e.vx); }
+          if (e.x + e.w >= W - 10) { e.x = W - e.w - 10; e.vx = -Math.abs(e.vx); }
+          e.y += Math.sin(performance.now() * 0.001 + e.phase) * 18 * dt;
+          e.rot += e.rs * dt;
+        } else {
+          e.y += e.vy * dt;
+          e.x += Math.sin(e.y * 0.008 + e.phase) * e.wob * dt;
+          e.rot += e.rs * dt;
+          if (e.y > H + 80) { enemies.splice(i, 1); continue; }
+        }
 
         let dead = false;
         for (let j = bullets.length - 1; j >= 0; j--) {
@@ -887,11 +899,15 @@ export default function NeonArcadeGame() {
             bullets.splice(j, 1); e.hp--; playHit(); explode(b.x, b.y, "#aaffff", 6);
             if (e.hp <= 0) {
               (b.owner === "p1" ? p1 : p2)!.score += e.pts; kills++;
-              explode(e.x + e.w / 2, e.y + e.h / 2, e.type === "alien" ? "#00ffff" : "#ff00ff", 24);
-              playExplode(); shake = Math.max(shake, 6);
-              if (Math.random() < 0.18) {
-                const vy = e.y > H / 2 ? -60 : 60;
-                powerups.push({ x: e.x + e.w / 2, y: e.y + e.h / 2, vx: 0, vy, w: 28, h: 28, type: ["rapid","triple","shield"][Math.floor(Math.random()*3)], t: 0 });
+              const ec = e.type === "alien" ? "#00ffff" : e.type === "boss" ? "#ffdd33" : "#ff00ff";
+              explode(e.x + e.w / 2, e.y + e.h / 2, ec, e.type === "boss" ? 80 : 24);
+              playExplode(); shake = Math.max(shake, e.type === "boss" ? 28 : 6);
+              if (e.type === "boss") {
+                for (let k = 0; k < 3; k++) {
+                  powerups.push({ x: e.x + e.w / 2 + (k - 1) * 40, y: e.y + e.h / 2, vx: 0, vy: 90, w: 28, h: 28, type: ["rapid","triple","shield"][k], t: 0 });
+                }
+              } else if (Math.random() < 0.18) {
+                powerups.push({ x: e.x + e.w / 2, y: e.y + e.h / 2, vx: 0, vy: 90, w: 28, h: 28, type: ["rapid","triple","shield"][Math.floor(Math.random()*3)], t: 0 });
               }
               enemies.splice(i, 1); updateBattleHUD(); dead = true;
             }
@@ -905,19 +921,6 @@ export default function NeonArcadeGame() {
         }
         if (circleHit(e.x + e.w / 2, e.y + e.h / 2, e.w * 0.42, p2.x + p2.w / 2, p2.y + p2.h / 2, p2.w * 0.4)) {
           hitPlayer(p2, "p2"); enemies.splice(i, 1); updateBattleHUD(); continue;
-        }
-      }
-
-      for (let j = bullets.length - 1; j >= 0; j--) {
-        const b = bullets[j];
-        if (b.owner === "p1" && circleHit(b.x, b.y, 8, p2.x + p2.w / 2, p2.y + p2.h / 2, p2.w * 0.42)) {
-          bullets.splice(j, 1);
-          if (hitPlayer(p2, "p2")) p1.score += 100;
-          updateBattleHUD();
-        } else if (b.owner === "p2" && circleHit(b.x, b.y, 8, p1.x + p1.w / 2, p1.y + p1.h / 2, p1.w * 0.42)) {
-          bullets.splice(j, 1);
-          if (hitPlayer(p1, "p1")) p2.score += 100;
-          updateBattleHUD();
         }
       }
 
@@ -942,12 +945,33 @@ export default function NeonArcadeGame() {
       }
       if (particles.length > 500) particles.splice(0, particles.length - 500);
 
-      if (kills >= 12 + level * 3) { level++; kills = 0; updateBattleHUD(); explode(W / 2, H / 2, "#fff", 40); }
+      if (kills >= 12 + level * 3) {
+        level++; kills = 0; updateBattleHUD(); explode(W / 2, H / 2, "#fff", 40);
+        if (level === 5 || level === 10 || level === 15 || level === 20) spawnBoss();
+      }
 
       const p1Dead = p1.lives <= 0, p2Dead = p2.lives <= 0;
-      if (p1Dead && p2Dead) { netSendGameOver("draw"); endGame("draw"); return; }
-      if (p1Dead) { netSendGameOver("p2"); endGame("p2"); return; }
-      if (p2Dead) { netSendGameOver("p1"); endGame("p1"); return; }
+      if (p1Dead && p2Dead) {
+        const w: "p1" | "p2" | "draw" = p1.score > p2.score ? "p1" : p2.score > p1.score ? "p2" : "draw";
+        netSendGameOver(w); endGame(w); return;
+      }
+    }
+    function spawnBoss() {
+      const size = Math.max(80, Math.min(220, W * 0.25));
+      const hp = level * 8;
+      const speed = 80 + level * 6;
+      enemies.push({
+        type: "boss",
+        x: W / 2 - size / 2, y: 60,
+        w: size, h: size,
+        vx: Math.random() < 0.5 ? speed : -speed, vy: 0,
+        hp, rot: 0, rs: 0.4, phase: 0, wob: 18,
+        pts: level * 100,
+        poly: Array.from({ length: 12 }, () => 0.85 + Math.random() * 0.25),
+      });
+      shake = Math.max(shake, 24);
+      explode(W / 2, 80, "#ffdd33", 60);
+      playExplode();
     }
 
     function drawBg() {
@@ -1025,7 +1049,14 @@ export default function NeonArcadeGame() {
 
     function drawEnemy(e: Enemy) {
       ctx.save(); ctx.translate(e.x + e.w / 2, e.y + e.h / 2); ctx.rotate(e.rot);
-      if (e.type === "asteroid") {
+      if (e.type === "boss") {
+        ctx.shadowBlur = 32; ctx.shadowColor = "#ffdd33"; ctx.fillStyle = "rgba(255,221,51,0.18)"; ctx.strokeStyle = "#ffdd33"; ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let i = 0; i < e.poly!.length; i++) { const a = (i / e.poly!.length) * Math.PI * 2, r = (e.w / 2) * e.poly![i]; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 18; ctx.shadowColor = "#ff5500"; ctx.fillStyle = "#ff5500";
+        ctx.beginPath(); ctx.arc(0, 0, e.w * 0.18, 0, Math.PI * 2); ctx.fill();
+      } else if (e.type === "asteroid") {
         ctx.shadowBlur = 18; ctx.shadowColor = "#ff00ff"; ctx.fillStyle = "rgba(255,0,255,0.12)"; ctx.strokeStyle = "#ff00ff"; ctx.lineWidth = 2;
         ctx.beginPath();
         for (let i = 0; i < e.poly!.length; i++) { const a = (i / e.poly!.length) * Math.PI * 2, r = (e.w / 2) * e.poly![i]; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
@@ -1076,14 +1107,24 @@ export default function NeonArcadeGame() {
       ctx.restore();
     }
 
+    function isTypingTarget(t: EventTarget | null): boolean {
+      const el = t as HTMLElement | null;
+      if (!el) return false;
+      const tag = el.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (el as HTMLElement).isContentEditable === true;
+    }
     function onKeyDown(e: KeyboardEvent) {
+      if (isTypingTarget(e.target)) return;
       const ctrl = ["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space","KeyA","KeyD","KeyW","KeyS","KeyP","Enter","ShiftRight","ShiftLeft"];
       if (ctrl.includes(e.code)) e.preventDefault();
       keys[e.code] = true;
       if (e.code === "KeyP") togglePause();
       if (state === "paused" && e.code === "Enter") togglePause();
     }
-    function onKeyUp(e: KeyboardEvent) { keys[e.code] = false; }
+    function onKeyUp(e: KeyboardEvent) {
+      if (isTypingTarget(e.target)) return;
+      keys[e.code] = false;
+    }
 
     function cPos(t: Touch) {
       const r = canvas.getBoundingClientRect();

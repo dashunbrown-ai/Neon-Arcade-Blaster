@@ -39,6 +39,12 @@ Online multiplayer uses a WebSocket relay in `artifacts/api-server` at `/api/ws`
 
 LocalStorage keys: `neonArcadeHigh`, `neonCredits`, `neonOwnedShips`, `neonCurrentShip`, `neonMusic` ('on'/'off'), `neonAuto` ('on'/'off').
 
+Battle/Online mode is **co-op**: both ships start at the bottom (P1 at W*0.35, P2 at W*0.65), both face up, no friendly fire. Enemies spawn from the top moving down (same as solo). Game ends only when both players are dead; winner is the higher score (draw on tie). Auto-fire applies to both players in local battle.
+
+Bosses spawn on level transitions to **5/10/15/20**: type `'boss'`, size `W*0.25` (clamped 80–220), `hp = level*8`, `pts = level*100`, side-to-side motion bouncing off walls, drops one of each powerup (rapid/triple/shield) on death. Network enemy type encoding: 0=asteroid, 1=alien, 2=boss.
+
+Keyboard input is ignored when an INPUT/TEXTAREA/SELECT/contentEditable element has focus, so typing the room code (e.g. with the letter "S") no longer triggers ship movement.
+
 Mobile uses `Vibration` and a postMessage bridge from the WebView for haptics.
 
 ### Online multiplayer notes (May 2026 update)

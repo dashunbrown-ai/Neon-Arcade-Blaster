@@ -245,7 +245,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     W=window.innerWidth;H=window.innerHeight;dpr=Math.max(1,window.devicePixelRatio||1);
     canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';
     ctx.setTransform(1,0,0,1,0,0);ctx.scale(dpr,dpr);initStars();
-    if(p1) p1.y=H-p1.h-30; if(p2) p2.y=p2.h+30;
+    if(p1) p1.y=H-p1.h-30; if(p2) p2.y=H-p2.h-30;
   }
   window.addEventListener('resize',resize);
 
@@ -345,10 +345,13 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function startBattle(){
     initAudio(); gameMode='battle';
     var pw=Math.max(30,Math.min(54,W*.072)), ph=pw*1.25;
-    p1=mkPlayer(W/2,H-ph-30,pw,ph,'#00ffff',-1,currentShipId);
-    p2=mkPlayer(W/2,ph+30,pw,ph,'#ff00ff',1,currentShipId);
+    p1=mkPlayer(W*.35,H-ph-30,pw,ph,'#00ffff',-1,currentShipId);
+    p2=mkPlayer(W*.65,H-ph-30,pw,ph,'#ff00ff',-1,currentShipId);
     bullets=[];enemies=[];particles=[];powerups=[];
     level=1;kills=0;enemyTimer=0;shake=0;
+    autoFire=savedAuto;
+    var aH2=$('autofire'), aS2=$('autoStart');
+    if(aH2) aH2.checked=autoFire; if(aS2) aS2.checked=autoFire;
     var r1=$('bp1Role'), r2=$('bp2Role');
     if(r1) r1.textContent='P1 \u25C0 WASD';
     if(r2) r2.textContent='ARROWS \u25B6 P2';
@@ -400,10 +403,17 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     enemies.push({type:isAlien?'alien':'asteroid',x:rand(size,W-size)-size/2,y:-size-10,w:size,h:size,vx:0,vy:rand(70,130)+level*14,hp:isAlien?1:level>3?3:2,rot:0,rs:rand(-1.8,1.8),phase:Math.random()*6.28,wob:isAlien?38:12,pts:isAlien?20:12,poly:poly});
   }
   function spawnBattleEnemy(){
-    var fromLeft=Math.random()<.5, isAlien=Math.random()<.6+Math.min(.2,level*.025);
-    var size=isAlien?rand(22,36):rand(28,46), spd=rand(90,160)+level*12;
+    var isAlien=Math.random()<.6+Math.min(.2,level*.025);
+    var size=isAlien?rand(22,36):rand(28,46);
     var poly=isAlien?null:[]; if(!isAlien) for(var i=0;i<9;i++) poly.push(.75+Math.random()*.35);
-    enemies.push({type:isAlien?'alien':'asteroid',x:fromLeft?-size:W+size,y:rand(H*.15,H*.85),w:size,h:size,vx:fromLeft?spd:-spd,vy:0,hp:isAlien?1:level>2?3:2,rot:0,rs:rand(-2,2),phase:Math.random()*6.28,wob:rand(30,70),pts:isAlien?20:15,poly:poly});
+    enemies.push({type:isAlien?'alien':'asteroid',x:rand(size,W-size)-size/2,y:-size-10,w:size,h:size,vx:0,vy:rand(80,140)+level*14,hp:isAlien?1:level>2?3:2,rot:0,rs:rand(-2,2),phase:Math.random()*6.28,wob:isAlien?rand(30,50):14,pts:isAlien?20:15,poly:poly});
+  }
+  function spawnBoss(){
+    var size=Math.max(80,Math.min(220,W*.25));
+    var hp=level*8, speed=80+level*6;
+    var poly=[]; for(var i=0;i<12;i++) poly.push(.85+Math.random()*.25);
+    enemies.push({type:'boss',x:W/2-size/2,y:60,w:size,h:size,vx:Math.random()<.5?speed:-speed,vy:0,hp:hp,rot:0,rs:.4,phase:0,wob:18,pts:level*100,poly:poly});
+    shake=Math.max(shake,24); explode(W/2,80,'#ffdd33',60); playExplode();
   }
   function applyPowerup(p,type){ if(type==='rapid') p.rapid=8; else if(type==='triple') p.triple=8; else p.shield=8; }
   function movePlayer(p,left,right,touch,dt){
@@ -469,38 +479,58 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   function updateBattle(dt){
     if(!p1||!p2) return;
     gridOffset=(gridOffset+dt*20)%40;
-    movePlayer(p1,keys['KeyA'],keys['KeyD'],touchP1,dt);
+    var p1Alive=p1.lives>0, p2Alive=p2.lives>0;
+    if(p1Alive) movePlayer(p1,keys['KeyA'],keys['KeyD'],touchP1,dt);
     if(onlineRole==='host'){
-      var fauxTouch={active:true,x:netRemoteInput.x*W};
-      movePlayer(p2,false,false,fauxTouch,dt);
-      if(netRemoteInput.shoot&&p2.cd<=0){ shootPlayer(p2,'p2'); }
+      if(p2Alive){
+        var fauxTouch={active:true,x:netRemoteInput.x*W};
+        movePlayer(p2,false,false,fauxTouch,dt);
+        if(netRemoteInput.shoot&&p2.cd<=0){ shootPlayer(p2,'p2'); }
+      }
     } else {
-      movePlayer(p2,keys['ArrowLeft'],keys['ArrowRight'],touchP2,dt);
-      if((keys['Enter']||keys['ShiftRight']||keys['ShiftLeft']||p2.justShot)&&p2.cd<=0){ shootPlayer(p2,'p2'); p2.justShot=false; }
+      if(p2Alive){
+        movePlayer(p2,keys['ArrowLeft'],keys['ArrowRight'],touchP2,dt);
+        if((keys['Enter']||keys['ShiftRight']||keys['ShiftLeft']||autoFire||p2.justShot)&&p2.cd<=0){ shootPlayer(p2,'p2'); p2.justShot=false; }
+      }
     }
-    if((keys['Space']||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
+    if(p1Alive&&(keys['Space']||autoFire||p1.justShot)&&p1.cd<=0){ shootPlayer(p1,'p1'); p1.justShot=false; }
     for(var i=bullets.length-1;i>=0;i--){ var b=bullets[i]; b.x+=b.vx*dt;b.y+=b.vy*dt; if(b.x<-20||b.x>W+20||b.y<-20||b.y>H+20) bullets.splice(i,1); }
     enemyTimer-=dt;
     if(enemyTimer<=0){ enemyTimer=Math.max(.4,1.5-level*.09); spawnBattleEnemy(); if(level>2&&Math.random()<.3) spawnBattleEnemy(); }
     for(var i=enemies.length-1;i>=0;i--){
-      var e=enemies[i]; e.x+=e.vx*dt; e.y+=Math.sin(e.x*.012+e.phase)*e.wob*dt; e.rot+=e.rs*dt;
-      if(e.x<-110||e.x>W+110){ enemies.splice(i,1); continue; }
+      var e=enemies[i];
+      if(e.type==='boss'){
+        e.x+=e.vx*dt;
+        if(e.x<=10){ e.x=10; e.vx=Math.abs(e.vx); }
+        if(e.x+e.w>=W-10){ e.x=W-e.w-10; e.vx=-Math.abs(e.vx); }
+        e.y+=Math.sin(Date.now()*.001+e.phase)*18*dt;
+        e.rot+=e.rs*dt;
+      } else {
+        e.y+=e.vy*dt; e.x+=Math.sin(e.y*.008+e.phase)*e.wob*dt; e.rot+=e.rs*dt;
+        if(e.y>H+80){ enemies.splice(i,1); continue; }
+      }
       var dead=false;
       for(var j=bullets.length-1;j>=0;j--){
         var b=bullets[j];
         if(Math.abs(b.x-(e.x+e.w/2))<e.w*.5&&Math.abs(b.y-(e.y+e.h/2))<e.h*.5){
           bullets.splice(j,1); e.hp--; playHit(); explode(b.x,b.y,'#aaffff',6);
-          if(e.hp<=0){ (b.owner==='p1'?p1:p2).score+=e.pts; kills++; explode(e.x+e.w/2,e.y+e.h/2,e.type==='alien'?'#00ffff':'#ff00ff',24); playExplode(); shake=Math.max(shake,6); if(Math.random()<.18) powerups.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:0,vy:e.y>H/2?-60:60,w:28,h:28,type:['rapid','triple','shield'][Math.floor(Math.random()*3)],t:0}); enemies.splice(i,1); updateBattleHUD(); dead=true; } break;
+          if(e.hp<=0){
+            (b.owner==='p1'?p1:p2).score+=e.pts; kills++;
+            var ec=e.type==='alien'?'#00ffff':e.type==='boss'?'#ffdd33':'#ff00ff';
+            explode(e.x+e.w/2,e.y+e.h/2,ec,e.type==='boss'?80:24);
+            playExplode(); shake=Math.max(shake,e.type==='boss'?28:6);
+            if(e.type==='boss'){
+              for(var k=0;k<3;k++) powerups.push({x:e.x+e.w/2+(k-1)*40,y:e.y+e.h/2,vx:0,vy:90,w:28,h:28,type:['rapid','triple','shield'][k],t:0});
+            } else if(Math.random()<.18){
+              powerups.push({x:e.x+e.w/2,y:e.y+e.h/2,vx:0,vy:90,w:28,h:28,type:['rapid','triple','shield'][Math.floor(Math.random()*3)],t:0});
+            }
+            enemies.splice(i,1); updateBattleHUD(); dead=true;
+          } break;
         }
       }
       if(dead) continue;
       if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.42,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.4)){ hitPlayer(p1,'p1');enemies.splice(i,1);updateBattleHUD();continue; }
       if(circleHit(e.x+e.w/2,e.y+e.h/2,e.w*.42,p2.x+p2.w/2,p2.y+p2.h/2,p2.w*.4)){ hitPlayer(p2,'p2');enemies.splice(i,1);updateBattleHUD();continue; }
-    }
-    for(var j=bullets.length-1;j>=0;j--){
-      var b=bullets[j];
-      if(b.owner==='p1'&&circleHit(b.x,b.y,8,p2.x+p2.w/2,p2.y+p2.h/2,p2.w*.42)){ bullets.splice(j,1); if(hitPlayer(p2,'p2')) p1.score+=100; updateBattleHUD(); }
-      else if(b.owner==='p2'&&circleHit(b.x,b.y,8,p1.x+p1.w/2,p1.y+p1.h/2,p1.w*.42)){ bullets.splice(j,1); if(hitPlayer(p1,'p1')) p2.score+=100; updateBattleHUD(); }
     }
     for(var i=powerups.length-1;i>=0;i--){
       var pu=powerups[i]; pu.x+=pu.vx*dt;pu.y+=pu.vy*dt;pu.t+=dt;
@@ -510,11 +540,16 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     }
     for(var i=particles.length-1;i>=0;i--){ var p=particles[i]; p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=60*dt; if(p.life<=0) particles.splice(i,1); }
     if(particles.length>500) particles.splice(0,particles.length-500);
-    if(kills>=12+level*3){ level++;kills=0;updateBattleHUD();explode(W/2,H/2,'#fff',40); }
+    if(kills>=12+level*3){
+      level++;kills=0;updateBattleHUD();explode(W/2,H/2,'#fff',40);
+      if(level===5||level===10||level===15||level===20) spawnBoss();
+    }
     var p1d=p1.lives<=0, p2d=p2.lives<=0;
-    if(p1d&&p2d){ endGame('draw'); return; }
-    if(p1d){ endGame('p2'); return; }
-    if(p2d){ endGame('p1'); return; }
+    if(p1d&&p2d){
+      var w=p1.score>p2.score?'p1':p2.score>p1.score?'p2':'draw';
+      if(onlineRole==='host'&&ws&&ws.readyState===1){ try{ ws.send(JSON.stringify({t:'evt',k:'gameover',w:w})); }catch(e){} }
+      endGame(w); return;
+    }
   }
 
   function drawBg(){
@@ -574,6 +609,12 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   }
   function drawEnemy(e){
     ctx.save();ctx.translate(e.x+e.w/2,e.y+e.h/2);ctx.rotate(e.rot);
+    if(e.type==='boss'){
+      ctx.shadowBlur=32;ctx.shadowColor='#ffdd33';ctx.fillStyle='rgba(255,221,51,.18)';ctx.strokeStyle='#ffdd33';ctx.lineWidth=4;
+      ctx.beginPath();for(var i=0;i<e.poly.length;i++){var a=(i/e.poly.length)*Math.PI*2,r=(e.w/2)*e.poly[i];ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);}ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.shadowBlur=18;ctx.shadowColor='#ff5500';ctx.fillStyle='#ff5500';ctx.beginPath();ctx.arc(0,0,e.w*.18,0,Math.PI*2);ctx.fill();
+      ctx.restore();return;
+    }
     if(e.type==='asteroid'){
       ctx.shadowBlur=18;ctx.shadowColor='#ff00ff';ctx.fillStyle='rgba(255,0,255,.12)';ctx.strokeStyle='#ff00ff';ctx.lineWidth=2;
       ctx.beginPath();for(var i=0;i<e.poly.length;i++){var a=(i/e.poly.length)*Math.PI*2,r=(e.w/2)*e.poly[i];ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);}ctx.closePath();ctx.fill();ctx.stroke();
@@ -612,12 +653,14 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     ctx.restore();
   }
 
+  function isTypingTarget(t){ if(!t) return false; var tg=t.tagName; return tg==='INPUT'||tg==='TEXTAREA'||tg==='SELECT'||t.isContentEditable===true; }
   window.addEventListener('keydown',function(e){
+    if(isTypingTarget(e.target)) return;
     var ctrl=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyA','KeyD','KeyW','KeyS','KeyP','Enter','ShiftRight','ShiftLeft'];
     if(ctrl.indexOf(e.code)>=0) e.preventDefault();
     keys[e.code]=true; if(e.code==='KeyP') togglePause(); if(state==='paused'&&e.code==='Enter') togglePause();
   });
-  window.addEventListener('keyup',function(e){ keys[e.code]=false; });
+  window.addEventListener('keyup',function(e){ if(isTypingTarget(e.target)) return; keys[e.code]=false; });
   function cPos(t){ var r=canvas.getBoundingClientRect(); return{x:(t.clientX-r.left)*(W/r.width),y:(t.clientY-r.top)*(H/r.height)}; }
   canvas.addEventListener('touchstart',function(e){
     e.preventDefault(); initAudio();
@@ -704,11 +747,11 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     onlineOv.classList.add('hidden'); gameoverOv.classList.add('hidden');
     initAudio(); gameMode='battle';
     var pw=Math.max(30,Math.min(54,W*.072)), ph=pw*1.25;
-    p1=mkPlayer(W/2,H-ph-30,pw,ph,'#00ffff',-1,currentShipId);
-    p2=mkPlayer(W/2,ph+30,pw,ph,'#ff00ff',1,currentShipId);
+    p1=mkPlayer(W*.35,H-ph-30,pw,ph,'#00ffff',-1,currentShipId);
+    p2=mkPlayer(W*.65,H-ph-30,pw,ph,'#ff00ff',-1,currentShipId);
     bullets=[];enemies=[];particles=[];powerups=[];
     level=1;kills=0;enemyTimer=0;shake=0;
-    netRemoteInput={x:.5,shoot:false}; netLocalInput={x:.5,shoot:false};
+    netRemoteInput={x:.65,shoot:false}; netLocalInput={x:.5,shoot:false};
     var r1=$('bp1Role'), r2=$('bp2Role');
     if(r1) r1.textContent=onlineRole==='host'?'YOU (P1)':'OPPONENT';
     if(r2) r2.textContent=onlineRole==='client'?'YOU (P2)':'OPPONENT';
@@ -719,7 +762,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(!ws||ws.readyState!==1||!p1||!p2) return;
     var now=Date.now(); if(now-lastStateSent<33) return; lastStateSent=now;
     var b=[]; for(var i=0;i<bullets.length;i++){var bb=bullets[i];b.push([bb.x|0,bb.y|0,bb.vy|0,bb.owner==='p1'?1:2]);}
-    var e=[]; for(var i=0;i<enemies.length;i++){var ee=enemies[i];e.push([ee.type==='alien'?1:0,ee.x|0,ee.y|0,ee.w|0,ee.h|0,+(ee.rot.toFixed(2)),ee.hp,ee.poly?ee.poly.length:0]);}
+    var e=[]; for(var i=0;i<enemies.length;i++){var ee=enemies[i];var et=ee.type==='alien'?1:ee.type==='boss'?2:0;e.push([et,ee.x|0,ee.y|0,ee.w|0,ee.h|0,+(ee.rot.toFixed(2)),ee.hp,ee.poly?ee.poly.length:0]);}
     var pu=[]; for(var i=0;i<powerups.length;i++){var pp=powerups[i];pu.push([pp.x|0,pp.y|0,pp.type==='rapid'?0:pp.type==='triple'?1:2,+(pp.t.toFixed(2))]);}
     function pk(p){return{x:p.x|0,y:p.y|0,l:p.lives,s:p.score,sh:+(p.shield.toFixed(2)),tr:+(p.triple.toFixed(2)),r:+(p.rapid.toFixed(2)),i:+(p.inv.toFixed(2))};}
     try{ ws.send(JSON.stringify({t:'state',p1:pk(p1),p2:pk(p2),b:b,e:e,pu:pu,lv:level,sk:shake|0})); netSentCount++; }catch(err){}
@@ -734,7 +777,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     function ap(p,d){ p.x=d.x;p.y=d.y;p.lives=d.l;p.score=d.s;p.shield=d.sh;p.triple=d.tr;p.rapid=d.r;p.inv=d.i; }
     ap(p1,msg.p1); ap(p2,msg.p2);
     bullets=[]; for(var i=0;i<msg.b.length;i++){var a=msg.b[i];bullets.push({x:a[0],y:a[1],vx:0,vy:a[2],w:4,h:18,owner:a[3]===1?'p1':'p2'});}
-    enemies=[]; for(var i=0;i<msg.e.length;i++){var a=msg.e[i];var poly=null;if(a[7]>0){poly=[];for(var k=0;k<a[7];k++)poly.push(1);}enemies.push({type:a[0]===1?'alien':'asteroid',x:a[1],y:a[2],w:a[3],h:a[4],rot:a[5],hp:a[6],poly:poly,vx:0,vy:0,phase:0,wob:0,rs:0,pts:0});}
+    enemies=[]; for(var i=0;i<msg.e.length;i++){var a=msg.e[i];var poly=null;if(a[7]>0){poly=[];for(var k=0;k<a[7];k++)poly.push(1);}var et=a[0]===1?'alien':a[0]===2?'boss':'asteroid';enemies.push({type:et,x:a[1],y:a[2],w:a[3],h:a[4],rot:a[5],hp:a[6],poly:poly,vx:0,vy:0,phase:0,wob:0,rs:0,pts:0});}
     powerups=[]; for(var i=0;i<msg.pu.length;i++){var a=msg.pu[i];powerups.push({x:a[0],y:a[1],vx:0,vy:0,w:28,h:28,type:a[2]===0?'rapid':a[2]===1?'triple':'shield',t:a[3]});}
     level=msg.lv; shake=msg.sk;
     updateBattleHUD();
