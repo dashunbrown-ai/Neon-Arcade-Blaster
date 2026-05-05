@@ -86,8 +86,8 @@ function buildShip(i: number): Ship {
   if (i < SHIPS.length) return SHIPS[i];
   const t = i - SHIPS.length + 1;
   const cost = 120000 + Math.floor(t * 15000 + t * t * 1500);
-  const speed = Math.min(900, 780 + Math.floor(t * 1.5));
-  const cdMul = Math.max(0.10, 0.20 - t * 0.003);
+  const speed = Math.min(2000, 790 + Math.floor(t * 8));
+  const cdMul = Math.max(0.08, 0.20 - t * 0.003);
   return { id: "s_" + i, name: SHIP_PRE[_shHash(i + 1, SHIP_PRE.length)] + "-" + (_shHash(i * 7 + 3, 9000) + 1000), cost, speed, cdMul: +cdMul.toFixed(3), shape: SHIP_SHAPES_GEN[_shHash(i + 5, SHIP_SHAPES_GEN.length)], color: SHIP_PAL_GEN[_shHash(i * 3 + 11, SHIP_PAL_GEN.length)] };
 }
 function shipIndexOfId(id: string): number {
@@ -271,13 +271,33 @@ export default function NeonArcadeGame() {
         const card = document.createElement("div");
         card.className = "ship-card" + (selected ? " selected" : "");
 
+        const hyper = ship.speed > 900;
         const cv = document.createElement("canvas");
-        cv.width = 44; cv.height = 44;
+        cv.width = 64; cv.height = 64;
         cv.className = "ship-preview";
         const cctx = cv.getContext("2d")!;
-        cctx.translate(22, 24);
-        cctx.shadowBlur = 10; cctx.shadowColor = ship.color;
-        drawShipShape(cctx, 30, 36, ship.color, ship.shape);
+        cctx.translate(32, 34);
+        if (hyper) {
+          // Halo aura ring + radial sparkle for hyper-tier ships (>900 speed).
+          cctx.save();
+          cctx.shadowBlur = 18; cctx.shadowColor = ship.color;
+          cctx.strokeStyle = ship.color; cctx.lineWidth = 1.5; cctx.globalAlpha = 0.55;
+          cctx.beginPath(); cctx.arc(0, -2, 26, 0, Math.PI * 2); cctx.stroke();
+          cctx.globalAlpha = 0.25; cctx.beginPath(); cctx.arc(0, -2, 30, 0, Math.PI * 2); cctx.stroke();
+          cctx.globalAlpha = 0.9; cctx.fillStyle = "#fff";
+          for (let k = 0; k < 6; k++) {
+            const ang = k * Math.PI / 3 + (_shHash(i * 9 + k, 628) / 100);
+            cctx.fillRect(Math.cos(ang) * 22 - 1, Math.sin(ang) * 22 - 1, 2, 2);
+          }
+          cctx.restore();
+        }
+        cctx.shadowBlur = hyper ? 16 : 10; cctx.shadowColor = ship.color;
+        drawShipShape(cctx, hyper ? 42 : 34, hyper ? 50 : 40, ship.color, ship.shape);
+        if (hyper) {
+          // Twin engine plumes.
+          cctx.shadowBlur = 12; cctx.shadowColor = ship.color; cctx.fillStyle = ship.color + "cc";
+          cctx.fillRect(-12, 18, 5, 10); cctx.fillRect(7, 18, 5, 10);
+        }
 
         const name = document.createElement("div");
         name.className = "ship-name";
@@ -1248,7 +1268,27 @@ export default function NeonArcadeGame() {
       }
       const blink = p.inv > 0 ? 0.5 + 0.5 * Math.sin(Date.now() * 0.02) : 1;
       ctx.globalAlpha = blink;
-      ctx.shadowBlur = 22; ctx.shadowColor = p.color;
+      const hyper = p.speed > 900;
+      if (hyper) {
+        // Hyper-tier aura: pulsing halo + trailing afterimage.
+        const pulse = 0.55 + 0.25 * Math.sin(Date.now() * 0.012);
+        ctx.save();
+        ctx.globalAlpha = pulse * blink; ctx.shadowBlur = 34; ctx.shadowColor = p.color;
+        ctx.strokeStyle = p.color; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 2, p.w * 0.95, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = pulse * 0.4 * blink;
+        ctx.beginPath(); ctx.arc(0, 2, p.w * 1.15, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = 0.25 * blink; ctx.shadowBlur = 20; ctx.shadowColor = p.color;
+        for (let ti = 1; ti <= 3; ti++) {
+          ctx.translate(0, (p.facing === 1 ? -1 : 1) * 4);
+          drawShipShape(ctx, p.w * (1 - ti * 0.06), p.h * (1 - ti * 0.06), p.color, p.shipShape);
+          ctx.globalAlpha *= 0.55;
+        }
+        ctx.restore();
+      }
+      ctx.shadowBlur = hyper ? 30 : 22; ctx.shadowColor = p.color;
       drawShipShape(ctx, p.w, p.h, p.color, p.shipShape);
       ctx.shadowBlur = 14; ctx.shadowColor = "#fff"; ctx.fillStyle = "#fff";
       ctx.beginPath(); ctx.arc(0, -p.h * 0.06, p.w * 0.15, 0, Math.PI * 2); ctx.fill();

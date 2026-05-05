@@ -261,8 +261,9 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     if(i<SHIPS.length) return SHIPS[i];
     var t=i-SHIPS.length+1;
     var cost=120000+Math.floor(t*15000+t*t*1500);
-    var speed=Math.min(900,780+Math.floor(t*1.5));
-    var cdMul=Math.max(0.10,0.20-t*0.003);
+    // Speed cap raised so high tiers can exceed 900 and unlock special hyper visuals.
+    var speed=Math.min(2000,790+Math.floor(t*8));
+    var cdMul=Math.max(0.08,0.20-t*0.003);
     return {id:'s_'+i,name:SHIP_PRE[_shHash(i+1,SHIP_PRE.length)]+'-'+(_shHash(i*7+3,9000)+1000),cost:cost,speed:speed,cdMul:+cdMul.toFixed(3),shape:SHIP_SHAPES_GEN[_shHash(i+5,SHIP_SHAPES_GEN.length)],color:SHIP_PAL_GEN[_shHash(i*3+11,SHIP_PAL_GEN.length)]};
   }
   function shipIndexOfId(id){
@@ -345,9 +346,25 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
         var owned=ownedShips.indexOf(ship.id)>=0, selected=currentShipId===ship.id;
         var card=document.createElement('div');
         card.className='ship-card'+(selected?' selected':'');
-        var cv=document.createElement('canvas'); cv.width=44;cv.height=44;
-        var cc=cv.getContext('2d'); cc.translate(22,24); cc.shadowBlur=10;cc.shadowColor=ship.color;
-        drawShipShape(cc,30,36,ship.color,ship.shape);
+        var hyper=ship.speed>900;
+        var cv=document.createElement('canvas'); cv.width=64;cv.height=64;
+        var cc=cv.getContext('2d'); cc.translate(32,34);
+        if(hyper){
+          // Halo aura ring + radial sparkle for hyper-tier ships.
+          cc.save(); cc.shadowBlur=18; cc.shadowColor=ship.color; cc.strokeStyle=ship.color; cc.lineWidth=1.5; cc.globalAlpha=.55;
+          cc.beginPath(); cc.arc(0,-2,26,0,Math.PI*2); cc.stroke();
+          cc.globalAlpha=.25; cc.beginPath(); cc.arc(0,-2,30,0,Math.PI*2); cc.stroke();
+          cc.globalAlpha=.9; cc.fillStyle='#fff';
+          for(var k=0;k<6;k++){ var ang=k*Math.PI/3+(_shHash(idx*9+k,628)/100); cc.fillRect(Math.cos(ang)*22-1,Math.sin(ang)*22-1,2,2); }
+          cc.restore();
+        }
+        cc.shadowBlur=hyper?16:10; cc.shadowColor=ship.color;
+        drawShipShape(cc,hyper?42:34,hyper?50:40,ship.color,ship.shape);
+        if(hyper){
+          // Twin engine plumes.
+          cc.shadowBlur=12; cc.shadowColor=ship.color; cc.fillStyle=ship.color+'cc';
+          cc.fillRect(-12,18,5,10); cc.fillRect(7,18,5,10);
+        }
         var name=document.createElement('div'); name.className='sn'; name.textContent=ship.name;
         var stats=document.createElement('div'); stats.className='ss';
         stats.innerHTML='SPD '+ship.speed+'<br>RATE '+Math.round(100/ship.cdMul)+'%';
@@ -776,7 +793,21 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
       ctx.beginPath();ctx.arc(0,2,p.w*.85,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
     }
     var blink=p.inv>0?.5+.5*Math.sin(Date.now()*.02):1; ctx.globalAlpha=blink;
-    ctx.shadowBlur=22;ctx.shadowColor=p.color;
+    var hyper=p.speed>900;
+    if(hyper){
+      // Hyper-tier aura: pulsing halo + trailing afterimage behind ship.
+      var pulse=.55+.25*Math.sin(Date.now()*.012);
+      ctx.save(); ctx.globalAlpha=pulse*blink; ctx.shadowBlur=34; ctx.shadowColor=p.color;
+      ctx.strokeStyle=p.color; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(0,2,p.w*.95,0,Math.PI*2); ctx.stroke();
+      ctx.globalAlpha=pulse*.4*blink; ctx.beginPath(); ctx.arc(0,2,p.w*1.15,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+      // After-image trail.
+      ctx.save(); ctx.globalAlpha=.25*blink; ctx.shadowBlur=20; ctx.shadowColor=p.color;
+      for(var ti=1;ti<=3;ti++){ ctx.translate(0,(p.facing===1?-1:1)*4); drawShipShape(ctx,p.w*(1-ti*.06),p.h*(1-ti*.06),p.color,p.shipShape); ctx.globalAlpha*=.55; }
+      ctx.restore();
+    }
+    ctx.shadowBlur=hyper?30:22;ctx.shadowColor=p.color;
     drawShipShape(ctx,p.w,p.h,p.color,p.shipShape);
     ctx.shadowBlur=14;ctx.shadowColor='#fff';ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(0,-p.h*.06,p.w*.15,0,Math.PI*2);ctx.fill();
     var fl=rand(6,14);ctx.fillStyle=p.color+'cc';ctx.shadowBlur=18;ctx.shadowColor=p.color;ctx.fillRect(-p.w*.18,p.h*.3,p.w*.14,fl);ctx.fillRect(p.w*.04,p.h*.3,p.w*.14,fl);
@@ -1052,6 +1083,29 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     }
   };
   window.__adResult=function(r){ if(r&&r.ok){ grantCredits(25); showStoreMsg('+25 CREDITS!','#00ff88'); } else { showStoreMsg((r&&r.msg)||'AD UNAVAILABLE','#ff5555'); } };
+  // Native bridge: persisted "ads removed" entitlement loaded from SecureStore on boot.
+  window.__noAdsInit=function(v){ if(v){ noAds=true; localStorage.setItem('neonNoAds','on'); refreshStoreUI(); } };
+  // Native bridge: real localized prices fetched via InAppPurchases.getProductsAsync().
+  window.__priceUpdate=function(prices){
+    if(!prices) return;
+    try{
+      var ips=document.querySelectorAll('.storeIap');
+      for(var i=0;i<ips.length;i++){
+        var sku=ips[i].getAttribute('data-sku');
+        if(prices[sku]){
+          ips[i].setAttribute('data-price',prices[sku]);
+          var label=ips[i].textContent||''; var nl=label.replace(/\$\d+(?:\.\d+)?/, prices[sku]);
+          if(nl!==label) ips[i].textContent=nl;
+        }
+      }
+      var ra=$('removeAdsBtn');
+      if(ra&&prices['remove_ads']){
+        ra.setAttribute('data-price',prices['remove_ads']);
+        var rl=ra.textContent||''; var rn=rl.replace(/\$\d+(?:\.\d+)?/, prices['remove_ads']);
+        if(rn!==rl&&!noAds) ra.textContent=rn;
+      }
+    }catch(e){}
+  };
 
   // Pending-state lock prevents multi-tap credit grants / duplicate purchase sheets.
   var _storePending=false;
