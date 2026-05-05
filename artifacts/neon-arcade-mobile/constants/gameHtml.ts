@@ -730,16 +730,28 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     }
   }
 
+  // Scenery rotates every 20 levels: deep space -> nebula -> crimson rift -> emerald void -> golden expanse -> ice belt
+  var SCENES=[
+    {name:'DEEP SPACE',     base:'#020208', g0:'#0b0024', g1:'#050510', g2:'#000000', star:'#bff', glow:'#0ff'},
+    {name:'NEBULA DRIFT',   base:'#100428', g0:'#3a0a55', g1:'#1a0535', g2:'#05000f', star:'#fcf', glow:'#f6f'},
+    {name:'CRIMSON RIFT',   base:'#1a0508', g0:'#5a0a14', g1:'#22040a', g2:'#080000', star:'#ffd', glow:'#f55'},
+    {name:'EMERALD VOID',   base:'#03140a', g0:'#0a4a2a', g1:'#031a10', g2:'#000800', star:'#dfd', glow:'#0f8'},
+    {name:'GOLDEN EXPANSE', base:'#1a1003', g0:'#553a05', g1:'#1f1503', g2:'#0a0500', star:'#ffd', glow:'#fc3'},
+    {name:'ICE BELT',       base:'#020812', g0:'#08305a', g1:'#021022', g2:'#000508', star:'#dff', glow:'#8df'}
+  ];
+  function getScene(){ return SCENES[Math.floor(Math.max(0,level-1)/20)%SCENES.length]; }
   function drawBg(){
-    ctx.fillStyle='#020208';ctx.fillRect(0,0,W,H);
-    var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b0024');g.addColorStop(.5,'#050510');g.addColorStop(1,'#000');
+    var sc=getScene();
+    ctx.fillStyle=sc.base;ctx.fillRect(0,0,W,H);
+    var g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,sc.g0);g.addColorStop(.5,sc.g1);g.addColorStop(1,sc.g2);
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   }
   function drawStars(dt){
+    var sc=getScene();
     ctx.save();
     for(var i=0;i<stars.length;i++){
       var s=stars[i]; s.y+=s.v*dt; if(s.y>H){s.y=0;s.x=Math.random()*W;}
-      ctx.globalAlpha=s.a;ctx.fillStyle='#bff';ctx.shadowBlur=8;ctx.shadowColor='#0ff';ctx.fillRect(s.x,s.y,s.s,s.s);
+      ctx.globalAlpha=s.a;ctx.fillStyle=sc.star;ctx.shadowBlur=8;ctx.shadowColor=sc.glow;ctx.fillRect(s.x,s.y,s.s,s.s);
     }
     ctx.restore();
   }
