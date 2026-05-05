@@ -390,16 +390,6 @@ export default function NeonArcadeGame() {
     let netSentCount = 0;
     let netRecvCount = 0;
     let lastRecvAt = 0;
-    function updateNetDbg() {
-      const el = document.getElementById("netDbg");
-      if (!el) return;
-      el.style.display = "block";
-      const wsState = !ws ? "NULL" : ws.readyState === ws.OPEN ? "OPEN" : ws.readyState === ws.CONNECTING ? "CONN" : ws.readyState === ws.CLOSING ? "CLOSING" : "CLOSED";
-      const sinceRecv = lastRecvAt ? Math.floor((performance.now() - lastRecvAt) / 100) / 10 : -1;
-      const r = onlineRole === "none" ? "OFF" : onlineRole.toUpperCase();
-      el.textContent = `WEB ${r} ${wsState} S:${state} TX:${netSentCount} RX:${netRecvCount} age:${sinceRecv}s`;
-    }
-    setInterval(updateNetDbg, 250);
 
     const playLaser = () => beep({ freq: 900, freq2: 320, dur: 0.07, type: "square", vol: 0.13 });
     const playHit = () => beep({ freq: 220, dur: 0.04, type: "sawtooth", vol: 0.06 });

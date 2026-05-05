@@ -93,7 +93,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 <div id="powerBar"><div id="powerFill"></div><div id="powerText"></div></div>
 <div id="pauseBtn">&#9208;</div>
 <div id="musicBtn">&#9834;</div>
-<div id="netDbg" style="position:fixed;left:4px;top:4px;z-index:9999;font:11px monospace;color:#0f8;background:rgba(0,0,0,.85);padding:4px 7px;border-radius:4px;border:1px solid #0f8;pointer-events:none;line-height:1.3">MOB boot...</div>
 <div id="start" class="overlay">
   <h1 class="neon-title">NEON<br>ARCADE<br>BLASTER</h1>
   <div class="high">HIGH <span id="hiStart">0</span> &nbsp;|&nbsp; <span class="cred">CREDITS <span id="crStart">0</span></span></div>
@@ -312,16 +311,6 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var onlineRole=null, ws=null, lastStateSent=0, lastInputSent=0;
   var netRemoteInput={x:.5,shoot:false}, netLocalInput={x:.5,shoot:false};
   var netSentCount=0, netRecvCount=0, lastRecvAt=0;
-  function updateNetDbg(){
-    var el=document.getElementById('netDbg'); if(!el) return;
-    el.style.display='block';
-    var rs=ws?ws.readyState:-1;
-    var s=rs===1?'OPEN':rs===0?'CONN':rs===2?'CLOSING':rs===3?'CLOSED':'NULL';
-    var age=lastRecvAt?Math.floor((Date.now()-lastRecvAt)/100)/10:-1;
-    var r=onlineRole?onlineRole.toUpperCase():'OFF';
-    el.textContent='MOB '+r+' '+s+' S:'+state+' TX:'+netSentCount+' RX:'+netRecvCount+' age:'+age+'s';
-  }
-  setInterval(updateNetDbg,250);
   var onlineOv=null, onlineRoomBox=null, onlineRoomCode=null, onlineStatus=null, onlineMain=null, onlineCodeInput=null;
   var highScore=parseInt(localStorage.getItem('neonArcadeHigh')||'0');
   var credits=parseInt(localStorage.getItem('neonCredits')||'0');

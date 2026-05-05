@@ -43,15 +43,6 @@ function App() {
 
       <div id="pauseBtn">⏸</div>
       <div id="musicBtn" title="Toggle Music">♪</div>
-      <div
-        id="netDbg"
-        style={{
-          position: "fixed", left: 4, top: 4, zIndex: 9999,
-          font: "11px monospace", color: "#00ff88", background: "rgba(0,0,0,0.85)",
-          padding: "4px 7px", borderRadius: 4, border: "1px solid #00ff88",
-          pointerEvents: "none", lineHeight: 1.3,
-        }}
-      >WEB boot...</div>
 
       <div id="start" className="overlay">
         <h1 className="neon-title">
