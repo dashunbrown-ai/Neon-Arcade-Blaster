@@ -260,6 +260,19 @@ export default function NeonArcadeGame() {
     let netLocalInput = { x: 0.5, shoot: false };
     let lastStateSend = 0;
     let lastInputSend = 0;
+    let netSentCount = 0;
+    let netRecvCount = 0;
+    let lastRecvAt = 0;
+    function updateNetDbg() {
+      const el = document.getElementById("netDbg");
+      if (!el) return;
+      if (onlineRole === "none") { el.style.display = "none"; return; }
+      el.style.display = "block";
+      const wsState = !ws ? "NULL" : ws.readyState === ws.OPEN ? "OPEN" : ws.readyState === ws.CONNECTING ? "CONN" : ws.readyState === ws.CLOSING ? "CLOSING" : "CLOSED";
+      const sinceRecv = lastRecvAt ? Math.floor((performance.now() - lastRecvAt) / 100) / 10 : -1;
+      el.textContent = `${onlineRole.toUpperCase()} ${wsState} TX:${netSentCount} RX:${netRecvCount} age:${sinceRecv}s`;
+    }
+    setInterval(updateNetDbg, 250);
 
     const playLaser = () => beep({ freq: 900, freq2: 320, dur: 0.07, type: "square", vol: 0.13 });
     const playHit = () => beep({ freq: 220, dur: 0.04, type: "sawtooth", vol: 0.06 });
@@ -515,6 +528,8 @@ export default function NeonArcadeGame() {
       }
     }
     function onWSMessage(ev: MessageEvent) {
+      netRecvCount++;
+      lastRecvAt = performance.now();
       let m: { t?: string; [k: string]: unknown };
       try { m = JSON.parse(ev.data); } catch { return; }
       if (m.t === "created") {
@@ -577,13 +592,13 @@ export default function NeonArcadeGame() {
       const b = bullets.slice(0, 80).map((bb) => [Math.round(bb.x), Math.round(bb.y), bb.vy, bb.owner === "p1" ? 0 : 1]);
       const e = enemies.slice(0, 40).map((ee) => [ee.type === "asteroid" ? 0 : 1, Math.round(ee.x), Math.round(ee.y), Math.round(ee.w), Math.round(ee.h), +ee.rot.toFixed(2), ee.hp, ee.poly ? ee.poly.length : 0]);
       const pu = powerups.slice(0, 12).map((p) => [Math.round(p.x), Math.round(p.y), ["rapid","triple","shield"].indexOf(p.type), +p.t.toFixed(2)]);
-      try { ws.send(JSON.stringify({ t: "state", p1: sp1, p2: sp2, b, e, pu, lv: level, sk: shake })); } catch {}
+      try { ws.send(JSON.stringify({ t: "state", p1: sp1, p2: sp2, b, e, pu, lv: level, sk: shake })); netSentCount++; } catch {}
     }
     function sendClientInput(now: number) {
       if (onlineRole !== "client" || !ws || ws.readyState !== ws.OPEN) return;
       if (now - lastInputSend < 40) return;
       lastInputSend = now;
-      try { ws.send(JSON.stringify({ t: "input", x: netLocalInput.x, s: netLocalInput.shoot })); } catch {}
+      try { ws.send(JSON.stringify({ t: "input", x: netLocalInput.x, s: netLocalInput.shoot })); netSentCount++; } catch {}
     }
     function netSendGameOver(winner: "p1" | "p2" | "draw") {
       if (onlineRole === "none" || !ws || ws.readyState !== ws.OPEN) return;

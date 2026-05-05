@@ -89,6 +89,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
 </div>
 <div id="pauseBtn">&#9208;</div>
 <div id="musicBtn">&#9834;</div>
+<div id="netDbg" style="position:fixed;left:6px;top:6px;z-index:50;font:10px monospace;color:#0f8;background:rgba(0,0,0,.6);padding:3px 6px;border-radius:4px;border:1px solid #0f8;display:none;pointer-events:none;line-height:1.3"></div>
 <div id="start" class="overlay">
   <h1 class="neon-title">NEON<br>ARCADE<br>BLASTER</h1>
   <div class="high">HIGH <span id="hiStart">0</span> &nbsp;|&nbsp; <span class="cred">CREDITS <span id="crStart">0</span></span></div>
@@ -178,6 +179,17 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var state='start', gameMode='solo';
   var onlineRole=null, ws=null, lastStateSent=0, lastInputSent=0;
   var netRemoteInput={x:.5,shoot:false}, netLocalInput={x:.5,shoot:false};
+  var netSentCount=0, netRecvCount=0, lastRecvAt=0;
+  function updateNetDbg(){
+    var el=document.getElementById('netDbg'); if(!el) return;
+    if(!onlineRole){ el.style.display='none'; return; }
+    el.style.display='block';
+    var rs=ws?ws.readyState:-1;
+    var s=rs===1?'OPEN':rs===0?'CONN':rs===2?'CLOSING':rs===3?'CLOSED':'NULL';
+    var age=lastRecvAt?Math.floor((Date.now()-lastRecvAt)/100)/10:-1;
+    el.textContent=onlineRole.toUpperCase()+' '+s+' TX:'+netSentCount+' RX:'+netRecvCount+' age:'+age+'s';
+  }
+  setInterval(updateNetDbg,250);
   var onlineOv=null, onlineRoomBox=null, onlineRoomCode=null, onlineStatus=null, onlineMain=null, onlineCodeInput=null;
   var highScore=parseInt(localStorage.getItem('neonArcadeHigh')||'0');
   var credits=parseInt(localStorage.getItem('neonCredits')||'0');
@@ -678,6 +690,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     ensureWS(function(){ ws.send(JSON.stringify({t:'join',code:code})); onlineStatus.textContent='Joining '+code+'...'; });
   }
   function onWSMessage(ev){
+    netRecvCount++; lastRecvAt=Date.now();
     var msg; try{ msg=JSON.parse(ev.data); }catch(e){ return; }
     if(msg.t==='created'){ onlineRoomCode.textContent=msg.code; onlineRoomBox.classList.remove('hidden'); onlineMain.style.display='none'; onlineStatus.textContent='Waiting for opponent...'; }
     else if(msg.t==='opponent'&&msg.joined){ onlineStatus.textContent='Opponent joined!'; startOnlineBattle(); }
@@ -709,12 +722,12 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     var e=[]; for(var i=0;i<enemies.length;i++){var ee=enemies[i];e.push([ee.type==='alien'?1:0,ee.x|0,ee.y|0,ee.w|0,ee.h|0,+(ee.rot.toFixed(2)),ee.hp,ee.poly?ee.poly.length:0]);}
     var pu=[]; for(var i=0;i<powerups.length;i++){var pp=powerups[i];pu.push([pp.x|0,pp.y|0,pp.type==='rapid'?0:pp.type==='triple'?1:2,+(pp.t.toFixed(2))]);}
     function pk(p){return{x:p.x|0,y:p.y|0,l:p.lives,s:p.score,sh:+(p.shield.toFixed(2)),tr:+(p.triple.toFixed(2)),r:+(p.rapid.toFixed(2)),i:+(p.inv.toFixed(2))};}
-    try{ ws.send(JSON.stringify({t:'state',p1:pk(p1),p2:pk(p2),b:b,e:e,pu:pu,lv:level,sk:shake|0})); }catch(err){}
+    try{ ws.send(JSON.stringify({t:'state',p1:pk(p1),p2:pk(p2),b:b,e:e,pu:pu,lv:level,sk:shake|0})); netSentCount++; }catch(err){}
   }
   function sendClientInput(){
     if(!ws||ws.readyState!==1) return;
     var now=Date.now(); if(now-lastInputSent<40) return; lastInputSent=now;
-    try{ ws.send(JSON.stringify({t:'input',x:netLocalInput.x,s:!!netLocalInput.shoot})); }catch(err){}
+    try{ ws.send(JSON.stringify({t:'input',x:netLocalInput.x,s:!!netLocalInput.shoot})); netSentCount++; }catch(err){}
   }
   function applyNetState(msg){
     if(!p1||!p2) return;
