@@ -12,7 +12,6 @@ interface Player {
   x: number; y: number; w: number; h: number;
   speed: number; cdMul: number;
   targetX: number;
-  targetY: number;
   cd: number; rapid: number; triple: number; shield: number; inv: number;
   justShot: boolean;
   score: number; lives: number;
@@ -222,8 +221,8 @@ export default function NeonArcadeGame() {
     const keys: Record<string, boolean> = {};
     let autoFire = false;
     let shake = 0, enemyTimer = 0, gridOffset = 0;
-    let touchP1 = { active: false, x: 0, y: 0 };
-    let touchP2 = { active: false, x: 0, y: 0 };
+    let touchP1 = { active: false, x: 0 };
+    let touchP2 = { active: false, x: 0 };
     let audioCtx: AudioContext | null = null;
 
     function saveProgress() {
@@ -451,7 +450,7 @@ export default function NeonArcadeGame() {
       return {
         x: cx - pw / 2, y, w: pw, h: ph,
         speed: ship.speed, cdMul: ship.cdMul,
-        targetX: cx - pw / 2, targetY: y, cd: 0, rapid: 0, triple: 0, shield: 0, inv: 0, justShot: false,
+        targetX: cx - pw / 2, cd: 0, rapid: 0, triple: 0, shield: 0, inv: 0, justShot: false,
         score: 0, lives: 5, color, facing, shipShape: ship.shape,
       };
     }
@@ -867,18 +866,13 @@ export default function NeonArcadeGame() {
       if (type === "rapid") p.rapid = 8; else if (type === "triple") p.triple = 8; else p.shield = 8;
     }
 
-    function movePlayer(p: Player, left: boolean, right: boolean, up: boolean, down: boolean, touch: { active: boolean; x: number; y: number }, dt: number) {
-      const yMin = H * 0.42, yMax = H - p.h - 8;
+    function movePlayer(p: Player, left: boolean, right: boolean, touch: { active: boolean; x: number }, dt: number) {
       if (touch.active) {
         p.targetX = Math.max(0, Math.min(W - p.w, touch.x - p.w / 2));
-        p.targetY = Math.max(yMin, Math.min(yMax, touch.y - p.h / 2));
         p.x += (p.targetX - p.x) * 0.32;
-        p.y += (p.targetY - p.y) * 0.32;
       } else {
         p.x += ((left ? -1 : 0) + (right ? 1 : 0)) * p.speed * dt;
         p.x = Math.max(4, Math.min(W - p.w - 4, p.x));
-        p.y += ((up ? -1 : 0) + (down ? 1 : 0)) * p.speed * dt;
-        p.y = Math.max(yMin, Math.min(yMax, p.y));
       }
       p.cd -= dt;
       p.rapid = Math.max(0, p.rapid - dt);
@@ -946,7 +940,7 @@ export default function NeonArcadeGame() {
     function updateSolo(dt: number) {
       if (!p1) return;
       gridOffset = (gridOffset + dt * 45) % 40;
-      movePlayer(p1, keys["ArrowLeft"] || keys["KeyA"], keys["ArrowRight"] || keys["KeyD"], keys["ArrowUp"] || keys["KeyW"], keys["ArrowDown"] || keys["KeyS"], touchP1, dt);
+      movePlayer(p1, keys["ArrowLeft"] || keys["KeyA"], keys["ArrowRight"] || keys["KeyD"], touchP1, dt);
       if ((keys["Space"] || autoFire || p1.justShot) && p1.cd <= 0) { shootPlayer(p1, "p1"); p1.justShot = false; }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
@@ -1017,7 +1011,7 @@ export default function NeonArcadeGame() {
       updatePowerBar(p1);
       const p1Alive = p1.lives > 0, p2Alive = p2.lives > 0;
 
-      if (p1Alive) movePlayer(p1, keys["KeyA"], keys["KeyD"], keys["KeyW"], keys["KeyS"], touchP1, dt);
+      if (p1Alive) movePlayer(p1, keys["KeyA"], keys["KeyD"], touchP1, dt);
       if (onlineRole === "host") {
         if (p2Alive) {
           const tx = netRemoteInput.x * W - p2.w / 2;
@@ -1030,7 +1024,7 @@ export default function NeonArcadeGame() {
           p2.inv = Math.max(0, p2.inv - dt);
         }
       } else {
-        if (p2Alive) movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], keys["ArrowUp"], keys["ArrowDown"], touchP2, dt);
+        if (p2Alive) movePlayer(p2, keys["ArrowLeft"], keys["ArrowRight"], touchP2, dt);
       }
 
       // In online mode auto-fire is forced ON for both players (advertised in UI).
@@ -1173,8 +1167,6 @@ export default function NeonArcadeGame() {
     function drawSoloGrid() {
       const hz = H * 0.58;
       ctx.save();
-      ctx.shadowBlur = 24; ctx.shadowColor = "#ff00ff"; ctx.strokeStyle = "rgba(255,0,255,0.9)"; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(0, hz); ctx.lineTo(W, hz); ctx.stroke();
       ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(0,255,255,0.18)"; ctx.lineWidth = 1;
       for (let x = -W; x < W * 2; x += 70) {
         ctx.beginPath(); ctx.moveTo(x, hz); ctx.lineTo(W / 2 + (x - W / 2) * 0.12, H); ctx.stroke();
@@ -1326,14 +1318,14 @@ export default function NeonArcadeGame() {
           if (onlineRole === "host") {
             // Host only controls P1 (bottom). Ignore top-half taps so they
             // don't waste a "justShot" on the remote-controlled P2.
-            touchP1.active = true; touchP1.x = p.x; touchP1.y = p.y; p1!.justShot = true;
+            touchP1.active = true; touchP1.x = p.x; p1!.justShot = true;
           } else if (p.y > H * 0.52) {
-            touchP1.active = true; touchP1.x = p.x; touchP1.y = p.y; p1!.justShot = true;
+            touchP1.active = true; touchP1.x = p.x; p1!.justShot = true;
           } else {
-            touchP2.active = true; touchP2.x = p.x; touchP2.y = p.y; p2!.justShot = true;
+            touchP2.active = true; touchP2.x = p.x; p2!.justShot = true;
           }
         } else {
-          touchP1.active = true; touchP1.x = p.x; touchP1.y = p.y;
+          touchP1.active = true; touchP1.x = p.x;
           p1!.justShot = true;
         }
       }
@@ -1348,13 +1340,13 @@ export default function NeonArcadeGame() {
         }
         if (gameMode === "battle") {
           if (onlineRole === "host") {
-            touchP1.active = true; touchP1.x = p.x; touchP1.y = p.y;
+            touchP1.active = true; touchP1.x = p.x;
           } else if (p.y > H * 0.52) {
-            touchP1.active = true; touchP1.x = p.x; touchP1.y = p.y;
+            touchP1.active = true; touchP1.x = p.x;
           } else {
-            touchP2.active = true; touchP2.x = p.x; touchP2.y = p.y;
+            touchP2.active = true; touchP2.x = p.x;
           }
-        } else { touchP1.x = p.x; touchP1.y = p.y; }
+        } else { touchP1.x = p.x; }
       }
     }
     function onTouchEnd(e: TouchEvent) {
