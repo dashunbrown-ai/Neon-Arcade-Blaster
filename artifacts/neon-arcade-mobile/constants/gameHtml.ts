@@ -227,7 +227,7 @@ window.addEventListener('error',function(ev){
     d.textContent='JS ERROR @ '+(ev.filename||'?')+':'+(ev.lineno||'?')+'\\n'+msg;
   }catch(e){}
 });
-(function(){
+(function(){try{
   var WS_URL='__WS_URL__';
   var API_URL='__API_URL__';
   var SHIPS=[
@@ -1572,7 +1572,16 @@ window.addEventListener('error',function(ev){
     update(dt); render(dt);
   }
   showHUD('solo'); hiStart.textContent=String(highScore); updateCreditsUI(); resize(); requestAnimationFrame(loop);
-})();
+}catch(__e){
+  try{
+    var d=document.getElementById('__jserr');
+    if(!d){ d=document.createElement('div'); d.id='__jserr';
+      d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#900;color:#fff;font:11px/1.3 monospace;padding:10px;white-space:pre-wrap;max-height:60vh;overflow:auto;';
+      (document.body||document.documentElement).appendChild(d);
+    }
+    d.textContent='IIFE THREW: '+((__e&&(__e.stack||__e.message))||String(__e));
+  }catch(__e2){}
+}})();
 </script>
 </body>
 </html>`;
