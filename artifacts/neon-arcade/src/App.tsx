@@ -168,6 +168,13 @@ function App() {
             <span style={{ color: "#aef", fontSize: 11 }}>🔫 AUTO-FIRE</span>
             <button id="setAutoBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 16px", minWidth: 80 }}>OFF</button>
           </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+            <span style={{ color: "#aef", fontSize: 11 }}>🔒 PARENTAL LOCK</span>
+            <button id="setLockBtn" className="neon-btn" style={{ fontSize: 10, padding: "8px 16px", minWidth: 80 }}>OFF</button>
+          </div>
+          <div style={{ fontSize: 8, color: "#889", textAlign: "center", lineHeight: 1.6, marginTop: -6 }}>
+            Locks Buy Credits &amp; Watch Ad with a 4-digit PIN.
+          </div>
           <button id="resetProgressBtn" className="neon-btn" style={{ marginTop: 12, borderColor: "#ff5555", color: "#ff5555", boxShadow: "0 0 14px rgba(255,85,85,0.5), inset 0 0 14px rgba(255,85,85,0.12)", textShadow: "0 0 6px #ff5555", fontSize: 10 }}>
             ⚠ RESET PROGRESS
           </button>

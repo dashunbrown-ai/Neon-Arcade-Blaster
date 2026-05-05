@@ -179,6 +179,8 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128266; SOUND FX</span><button id="setSoundBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">ON</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128244; VIBRATION</span><button id="setVibrateBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">ON</button></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128299; AUTO-FIRE</span><button id="setAutoBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">OFF</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><span style="color:#aef;font-size:10px;">&#128274; PARENTAL LOCK</span><button id="setLockBtn" class="nbtn" style="font-size:9px;padding:8px 14px;min-width:72px;">OFF</button></div>
+    <div style="font-size:7px;color:#889;text-align:center;line-height:1.6;margin-top:-6px;">Locks Buy Credits &amp; Watch Ad with a 4-digit PIN.</div>
     <button id="restorePurchasesBtn" class="nbtn" style="margin-top:4px;font-size:9px;padding:10px 14px;min-height:44px;">&#8635; RESTORE PURCHASES</button>
     <button id="resetProgressBtn" class="nbtn" style="margin-top:4px;border-color:#ff5555;color:#ff5555;box-shadow:0 0 14px rgba(255,85,85,.5),inset 0 0 14px rgba(255,85,85,.12);text-shadow:0 0 6px #ff5555;font-size:9px;min-height:44px;">&#9888; RESET PROGRESS</button>
     <div id="resetMsg" style="min-height:14px;font-size:9px;color:#ffdd33;text-align:center;"></div>
@@ -697,6 +699,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var _continueUsed=false;
   function doContinue(){
     if(_continueUsed || state!=='gameover' || !p1) return;
+    if(!requirePin('watch an ad to continue')) return;
     var cBtn=$('continueBtn'); if(!cBtn) return;
     _continueUsed=true;
     cBtn.disabled=true; cBtn.style.opacity='.55'; cBtn.innerHTML='LOADING AD...';
@@ -1323,9 +1326,26 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   $('paused').addEventListener('click',togglePause);
   $('pausedMenuBtn').addEventListener('click',function(e){ e.stopPropagation(); returnToMenu(); });
 
-  var settingsOv=$('settings'), setMusicBtn=$('setMusicBtn'), setSoundBtn=$('setSoundBtn'), setVibrateBtn=$('setVibrateBtn'), setAutoBtn=$('setAutoBtn'), resetMsg=$('resetMsg');
+  var settingsOv=$('settings'), setMusicBtn=$('setMusicBtn'), setSoundBtn=$('setSoundBtn'), setVibrateBtn=$('setVibrateBtn'), setAutoBtn=$('setAutoBtn'), setLockBtn=$('setLockBtn'), resetMsg=$('resetMsg');
+  var parentalLock=localStorage.getItem('neonParentalLock')==='on';
+  var parentalPin=localStorage.getItem('neonParentalPin')||'';
+  function isPin(s){ return typeof s==='string' && /^[0-9]{4}$/.test(s); }
+  function requirePin(reason){
+    if(!parentalLock || !parentalPin) return true;
+    var entered=window.prompt('Parental Lock — enter 4-digit PIN to '+reason+':','');
+    if(entered===null) return false;
+    if(entered===parentalPin) return true;
+    window.alert('Incorrect PIN.'); return false;
+  }
+  function setupParentalPin(){
+    var p1=window.prompt('Set a NEW 4-digit PIN for the Parental Lock:','');
+    if(!isPin(p1)){ window.alert('PIN must be exactly 4 digits.'); return false; }
+    var p2=window.prompt('Re-enter the 4-digit PIN to confirm:','');
+    if(p1!==p2){ window.alert('PINs do not match.'); return false; }
+    parentalPin=p1; localStorage.setItem('neonParentalPin',parentalPin); return true;
+  }
   function styleToggle(btn,on){ btn.textContent=on?'ON':'OFF'; btn.style.borderColor=on?'#00ff88':'#ff5555'; btn.style.color=on?'#00ff88':'#ff5555'; btn.style.textShadow=on?'0 0 6px #00ff88':'0 0 6px #ff5555'; btn.style.boxShadow=on?'0 0 14px rgba(0,255,136,.5)':'0 0 14px rgba(255,85,85,.4)'; }
-  function refreshSettingsUI(){ styleToggle(setMusicBtn,musicOn); styleToggle(setSoundBtn,soundOn); styleToggle(setVibrateBtn,vibrateOn); styleToggle(setAutoBtn,savedAuto); }
+  function refreshSettingsUI(){ styleToggle(setMusicBtn,musicOn); styleToggle(setSoundBtn,soundOn); styleToggle(setVibrateBtn,vibrateOn); styleToggle(setAutoBtn,savedAuto); if(setLockBtn) styleToggle(setLockBtn,parentalLock); }
   function openSettings(){ startOv.classList.add('hidden'); settingsOv.classList.remove('hidden'); resetMsg.textContent=''; refreshSettingsUI(); }
   function closeSettings(){ settingsOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
   $('settingsBtn').addEventListener('click',openSettings);
@@ -1345,7 +1365,7 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   var _storeMsgTimer=null;
   function showStoreMsg(text,color,sticky){ if(!storeMsg) return; if(_storeMsgTimer){ clearTimeout(_storeMsgTimer); _storeMsgTimer=null; } storeMsg.style.color=color||'#00ff88'; storeMsg.style.textShadow='0 0 6px '+(color||'#00ff88'); storeMsg.textContent=text; if(!sticky){ _storeMsgTimer=setTimeout(function(){ if(storeMsg.textContent===text) storeMsg.textContent=''; _storeMsgTimer=null; },5000); } }
   function refreshStoreUI(){ if(crStore) crStore.textContent=String(credits); var ra=$('removeAdsBtn'); if(ra&&noAds){ ra.disabled=true; ra.style.opacity='.5'; ra.textContent='\u2714 ADS REMOVED'; } }
-  function openStore(){ startOv.classList.add('hidden'); storeOv.classList.remove('hidden'); if(storeMsg) storeMsg.textContent=''; refreshStoreUI(); }
+  function openStore(){ if(!requirePin('open the store')) return; startOv.classList.add('hidden'); storeOv.classList.remove('hidden'); if(storeMsg) storeMsg.textContent=''; refreshStoreUI(); }
   function closeStore(){ storeOv.classList.add('hidden'); startOv.classList.remove('hidden'); }
   function grantCredits(n){ credits+=n; saveProgress(); updateCreditsUI(); refreshStoreUI(); playPower&&playPower(); }
   // Native bridge will call window.__creditGrant(n) / window.__purchaseResult({sku,ok,msg}) / window.__adResult({ok,msg})
@@ -1430,6 +1450,17 @@ body{font-family:'Press Start 2P',monospace;color:#fff;}
   setSoundBtn.addEventListener('click',function(){ soundOn=!soundOn; localStorage.setItem('neonSound',soundOn?'on':'off'); if(soundOn) playLaser(); refreshSettingsUI(); });
   setVibrateBtn.addEventListener('click',function(){ vibrateOn=!vibrateOn; localStorage.setItem('neonVibrate',vibrateOn?'on':'off'); if(vibrateOn) vibrate(30); refreshSettingsUI(); });
   setAutoBtn.addEventListener('click',function(){ var v=!savedAuto; autoFire=v; savedAuto=v; localStorage.setItem('neonAuto',v?'on':'off'); var a1=$('autofire'),a2=$('autoStart'); if(a1) a1.checked=v; if(a2) a2.checked=v; refreshSettingsUI(); });
+  if(setLockBtn) setLockBtn.addEventListener('click',function(){
+    if(!parentalLock){
+      if(!setupParentalPin()) return;
+      parentalLock=true; localStorage.setItem('neonParentalLock','on');
+      window.alert('Parental Lock enabled. Buy Credits and Watch Ad now require your PIN.');
+    } else {
+      if(!requirePin('disable Parental Lock')) return;
+      parentalLock=false; localStorage.setItem('neonParentalLock','off');
+    }
+    refreshSettingsUI();
+  });
   $('resetProgressBtn').addEventListener('click',function(){
     if(!confirm('Reset all progress? This will erase your high score, credits and unlocked ships.')) return;
     localStorage.removeItem('neonCredits'); localStorage.removeItem('neonOwnedShips'); localStorage.removeItem('neonCurrentShip'); localStorage.removeItem('neonArcadeHigh');

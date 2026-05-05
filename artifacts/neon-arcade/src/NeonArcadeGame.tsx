@@ -1013,6 +1013,7 @@ export default function NeonArcadeGame() {
     let _continueUsed = false;
     function doContinue() {
       if (_continueUsed || state !== "gameover" || !p1) return;
+      if (!requirePin("watch an ad to continue")) return;
       const cBtn = document.getElementById("continueBtn") as HTMLButtonElement | null;
       if (!cBtn) return;
       _continueUsed = true;
@@ -1752,7 +1753,25 @@ export default function NeonArcadeGame() {
     const setSoundBtn = $("setSoundBtn");
     const setVibrateBtn = $("setVibrateBtn");
     const setAutoBtn = $("setAutoBtn");
+    const setLockBtn = document.getElementById("setLockBtn") as HTMLElement | null;
     const resetMsg = $("resetMsg");
+    let parentalLock = localStorage.getItem("neonParentalLock") === "on";
+    let parentalPin = localStorage.getItem("neonParentalPin") || "";
+    function isPin(s: string | null): s is string { return typeof s === "string" && /^[0-9]{4}$/.test(s); }
+    function requirePin(reason: string): boolean {
+      if (!parentalLock || !parentalPin) return true;
+      const entered = window.prompt(`Parental Lock — enter 4-digit PIN to ${reason}:`, "");
+      if (entered === null) return false;
+      if (entered === parentalPin) return true;
+      window.alert("Incorrect PIN."); return false;
+    }
+    function setupParentalPin(): boolean {
+      const a = window.prompt("Set a NEW 4-digit PIN for the Parental Lock:", "");
+      if (!isPin(a)) { window.alert("PIN must be exactly 4 digits."); return false; }
+      const b = window.prompt("Re-enter the 4-digit PIN to confirm:", "");
+      if (a !== b) { window.alert("PINs do not match."); return false; }
+      parentalPin = a; localStorage.setItem("neonParentalPin", parentalPin); return true;
+    }
     function styleToggle(btn: HTMLElement, on: boolean) {
       btn.textContent = on ? "ON" : "OFF";
       btn.style.borderColor = on ? "#00ff88" : "#ff5555";
@@ -1765,6 +1784,7 @@ export default function NeonArcadeGame() {
       styleToggle(setSoundBtn, soundOn);
       styleToggle(setVibrateBtn, vibrateOn);
       styleToggle(setAutoBtn, savedAuto);
+      if (setLockBtn) styleToggle(setLockBtn, parentalLock);
     }
     function openSettings() { startOverlay.classList.add("hidden"); settingsOverlay.classList.remove("hidden"); resetMsg.textContent = ""; refreshSettingsUI(); }
     function closeSettings() { settingsOverlay.classList.add("hidden"); startOverlay.classList.remove("hidden"); }
@@ -1789,6 +1809,17 @@ export default function NeonArcadeGame() {
       localStorage.setItem("neonAuto", v ? "on" : "off");
       if (autoFireEl) autoFireEl.checked = v;
       const aSt = $("autoStart") as HTMLInputElement | null; if (aSt) aSt.checked = v;
+      refreshSettingsUI();
+    });
+    if (setLockBtn) setLockBtn.addEventListener("click", () => {
+      if (!parentalLock) {
+        if (!setupParentalPin()) return;
+        parentalLock = true; localStorage.setItem("neonParentalLock", "on");
+        window.alert("Parental Lock enabled. Watch Ad now requires your PIN.");
+      } else {
+        if (!requirePin("disable Parental Lock")) return;
+        parentalLock = false; localStorage.setItem("neonParentalLock", "off");
+      }
       refreshSettingsUI();
     });
     $("resetProgressBtn")?.addEventListener("click", () => {
